@@ -759,16 +759,21 @@ export default {
         : lightMapStyle
     },
     activeMapLayerCount() {
-      return [this.showStops, this.showVehicles].filter(Boolean).length
+      return [this.showStops, this.showVehicles, this.showStopsWithoutServices].filter(Boolean).length
     },
     stopCountLabel() {
       if (!this.showStops) return 'Stops off'
       if (this.currentZoom < this.dataLoadMinZoom) return 'Stops hidden'
       if (this.stopsLoading && !this.stops.length) return 'Loading stops…'
-      return `${this.stops.length.toLocaleString()} stops`
+      return `${this.visibleStops.length.toLocaleString()} stops`
     },
     detailedStops() {
-      return this.currentZoom >= this.detailedStopsZoom ? this.stops : []
+      return this.currentZoom >= this.detailedStopsZoom ? this.visibleStops : []
+    },
+    visibleStops() {
+      return this.showStopsWithoutServices
+        ? this.stops
+        : this.stops.filter(stop => Array.isArray(stop.Services) && stop.Services.length > 0)
     },
     stopsById() {
       return new Map(this.stops.map(stop => [stop.PrimaryIdentifier, stop]))
@@ -776,7 +781,7 @@ export default {
     stopFeatures() {
       return {
         type: 'FeatureCollection',
-        features: this.stops.map(stop => ({
+        features: this.visibleStops.map(stop => ({
           type: 'Feature',
           geometry: { type: 'Point', coordinates: stop.Location.coordinates },
           properties: { stopId: stop.PrimaryIdentifier }
@@ -815,7 +820,7 @@ export default {
       if (!map || this.currentZoom < this.stopLabelsZoom) return {}
 
       const viewportCenter = map.project(this.currentCenter)
-      const points = this.stops.map((stop, index) => {
+      const points = this.visibleStops.map((stop, index) => {
         const coordinates = stop?.Location?.coordinates
         if (!Array.isArray(coordinates) || coordinates.length !== 2) return null
 
@@ -888,6 +893,7 @@ export default {
 
       showStops: undefined,
       showVehicles: undefined,
+      showStopsWithoutServices: undefined,
       mapFiltersOpen: false,
       mapLayerFilters: [
         {
@@ -899,6 +905,11 @@ export default {
           id: 'vehicles',
           label: 'Vehicles',
           icon: 'directions_bus'
+        },
+        {
+          id: 'stopsWithoutServices',
+          label: 'Stops without services',
+          icon: 'location_off'
         }
       ],
 
@@ -1167,6 +1178,10 @@ export default {
         return this.showVehicles
       }
 
+      if (layerId === 'stopsWithoutServices') {
+        return this.showStopsWithoutServices
+      }
+
       return false
     },
     toggleMapLayer(layerId) {
@@ -1177,10 +1192,15 @@ export default {
       if (layerId === 'vehicles') {
         this.showVehicles = !this.showVehicles
       }
+
+      if (layerId === 'stopsWithoutServices') {
+        this.showStopsWithoutServices = !this.showStopsWithoutServices
+      }
     },
     clearMapFilters() {
       this.showStops = false
       this.showVehicles = false
+      this.showStopsWithoutServices = false
     },
     getDepartures(stop = this.currentViewedStop) {
       if (!stop) {
@@ -1233,6 +1253,11 @@ export default {
       this.showVehicles = (localStorage.map_showVehicles == "true")
     } else {
       this.showVehicles = false
+    }
+    if (localStorage.map_showStopsWithoutServices !== undefined) {
+      this.showStopsWithoutServices = (localStorage.map_showStopsWithoutServices == "true")
+    } else {
+      this.showStopsWithoutServices = false
     }
   },
   mounted() {
@@ -1293,6 +1318,11 @@ export default {
         }
 
         localStorage.map_showVehicles = to
+      }
+    },
+    showStopsWithoutServices(to, from) {
+      if (from !== undefined) {
+        localStorage.map_showStopsWithoutServices = to
       }
     },
     stopFeatures(data) {
