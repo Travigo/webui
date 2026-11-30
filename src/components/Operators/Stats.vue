@@ -30,6 +30,8 @@
         </div>
       </div>
     </section>
+
+    <RealtimeJourneyCoverage :operator-id="operator.PrimaryIdentifier" />
   </div>
 </template>
 
@@ -37,10 +39,12 @@
 import axios from 'axios'
 import API from '@/API'
 import LoadingState from '@/components/LoadingState.vue'
+import RealtimeJourneyCoverage from '@/components/RealtimeJourneyCoverage.vue'
 
 export default {
   components: {
-    LoadingState
+    LoadingState,
+    RealtimeJourneyCoverage
   },
   data () {
     return {

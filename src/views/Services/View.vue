@@ -72,6 +72,8 @@
       </dl>
     </section>
 
+    <RealtimeJourneyCoverage :service-id="service.PrimaryIdentifier || $route.params.id" />
+
     <section v-if="hasBranding" class="ui-panel">
       <div class="ui-panel-header ui-panel-header--stacked">
         <h2 class="ui-section-title">How to recognise it</h2>
@@ -116,6 +118,7 @@ import DatasourceAttributes from '@/components/DatasourceAttributes.vue'
 import LoadingState from '@/components/LoadingState.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import RealtimeJourneyCoverage from '@/components/RealtimeJourneyCoverage.vue'
 import axios from 'axios'
 import API from '@/API'
 import Utils from '@/utils'
@@ -127,7 +130,8 @@ export default {
     DatasourceAttributes,
     LoadingState,
     ErrorState,
-    PageHeader
+    PageHeader,
+    RealtimeJourneyCoverage
   },
   data() {
     return {
