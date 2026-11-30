@@ -1,18 +1,22 @@
 <template>
-  <section class="rounded-xl border border-slate-100 bg-slate-50 p-4">
+  <section class="rounded-xl border border-slate-100 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/50">
     <div class="mb-3">
-      <h2 class="text-sm font-bold text-slate-950">Live tracking</h2>
-      <p class="mt-1 text-sm text-slate-500">Share of scheduled journeys seen with realtime information.</p>
+      <h2 class="text-sm font-bold text-slate-950 dark:text-slate-100">Live tracking</h2>
+      <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Share of scheduled journeys seen with realtime information so far.</p>
     </div>
 
-    <p v-if="loading" class="text-sm text-slate-500">Loading live tracking coverage…</p>
-    <p v-else-if="error" class="text-sm text-slate-500">Live tracking coverage is unavailable.</p>
-    <div v-else-if="coverage" class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <span class="text-2xl font-bold text-slate-950">{{ percentage }}</span>
-      <span class="text-sm text-slate-600">
-        {{ formatCount(coverage.trackedJourneys) }} of {{ formatCount(coverage.scheduledJourneys) }} journeys
-      </span>
-      <span class="w-full text-xs text-slate-500">Service date {{ coverage.date }}</span>
+    <p v-if="loading" class="text-sm text-slate-500 dark:text-slate-400">Loading live tracking coverage…</p>
+    <p v-else-if="error" class="text-sm text-slate-500 dark:text-slate-400">Live tracking coverage is unavailable.</p>
+    <div v-else-if="coverage">
+      <p v-if="coverage.scheduledJourneys === 0" class="text-sm text-slate-500 dark:text-slate-400">No scheduled journeys on this date.</p>
+      <p v-else-if="coverage.percentage == null" class="text-sm text-slate-500 dark:text-slate-400">No tracking observations are available yet.</p>
+      <div v-else class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span class="text-2xl font-bold text-slate-950 dark:text-slate-100">{{ percentage }}</span>
+        <span class="text-sm text-slate-600 dark:text-slate-300">
+          {{ formatCount(coverage.trackedJourneys) }} of {{ formatCount(coverage.scheduledJourneys) }} journeys
+        </span>
+      </div>
+      <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Service date {{ coverage.date }}</p>
     </div>
   </section>
 </template>
@@ -30,13 +34,14 @@ export default {
   data() {
     return {
       coverage: null,
+      request: null,
       loading: true,
       error: false
     }
   },
   computed: {
     percentage() {
-      if (!this.coverage || this.coverage.scheduledJourneys === 0) {
+      if (this.coverage?.percentage == null) {
         return '—'
       }
       return `${Number(this.coverage.percentage).toFixed(1)}%`
@@ -51,6 +56,8 @@ export default {
       return Number(count || 0).toLocaleString()
     },
     async getCoverage() {
+      this.request?.abort()
+      this.coverage = null
       const params = this.serviceId
         ? { serviceid: this.serviceId }
         : { operatorid: this.operatorId }
@@ -60,22 +67,33 @@ export default {
         return
       }
 
+      const request = new AbortController()
+      this.request = request
       this.loading = true
       this.error = false
       try {
-        const response = await axios.get(`${API.URL}/stats/realtimejourneys/coverage`, { params })
-        this.coverage = response.data
+        const response = await axios.get(`${API.URL}/stats/realtimejourneys/coverage`, { params, signal: request.signal })
+        if (!request.signal.aborted) {
+          this.coverage = response.data
+        }
       } catch (error) {
-        console.log(error)
-        this.coverage = null
-        this.error = true
+        if (!request.signal.aborted) {
+          console.log(error)
+          this.error = true
+        }
       } finally {
-        this.loading = false
+        if (this.request === request) {
+          this.request = null
+          this.loading = false
+        }
       }
     }
   },
   mounted() {
     this.getCoverage()
+  },
+  beforeUnmount() {
+    this.request?.abort()
   }
 }
 </script>
