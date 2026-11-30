@@ -313,7 +313,6 @@ import {
 const stopPanelStorageKey = 'travigo_home_stops_tab'
 const COMMUTE_UPCOMING_WINDOW_MS = 2 * 60 * 60 * 1000
 const COMMUTE_PLAN_LOOKBACK_MS = 4 * 60 * 60 * 1000
-const COMMUTE_MAX_JOURNEY_DURATION_MS = 12 * 60 * 60 * 1000
 const URGENT_COMMUTE_ALERT_TYPES = new Set([
   'Delays',
   'JourneyDelayed',
@@ -1105,7 +1104,7 @@ export default {
               : this.currentTime + COMMUTE_UPCOMING_WINDOW_MS
             const outwardIsRelevant = outwardTarget &&
               outwardTarget.toMillis() > this.currentTime - COMMUTE_PLAN_LOOKBACK_MS &&
-              outwardTarget.toMillis() <= targetHorizon + (dayOffset === 0 ? 0 : COMMUTE_MAX_JOURNEY_DURATION_MS)
+              outwardTarget.toMillis() <= targetHorizon
             const returnIsRelevant = returnTarget &&
               returnTarget.toMillis() > this.currentTime - COMMUTE_PLAN_LOOKBACK_MS &&
               returnTarget.toMillis() <= targetHorizon

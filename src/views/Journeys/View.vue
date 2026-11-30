@@ -13,8 +13,21 @@
     >
       <template #meta>
         <div class="mb-1 flex flex-wrap items-center gap-2">
+          <router-link
+            v-if="journey.Service?.PrimaryIdentifier"
+            :to="{ name: 'services/view', params: { id: journey.Service.PrimaryIdentifier } }"
+            class="inline-flex min-h-11 items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
+            :aria-label="`View ${journey.Service.ServiceName || journey.Service.PrimaryName || 'service'} details`"
+            :title="`View ${journey.Service.ServiceName || journey.Service.PrimaryName || 'service'} details`"
+          >
+            <ServiceIcon
+              class="h-6 rounded-md px-2 text-xs font-bold shadow-sm"
+              style="line-height: 24px"
+              :service="journey.Service"
+            />
+          </router-link>
           <ServiceIcon
-            v-if="journey.Service!==undefined"
+            v-else-if="journey.Service!==undefined"
             class="h-6 rounded-md px-2 text-xs font-bold shadow-sm"
             style="line-height: 24px"
             :service="journey.Service"
