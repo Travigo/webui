@@ -252,6 +252,11 @@
       </div>
 
       <div v-else-if="currentTab === 'details'" key="details" class="space-y-4 p-4 sm:p-5">
+        <AccessibilityInformation
+          :profile="journeyAccessibilityProfile"
+          :legacy-wheelchair-status="journeyWheelchairStatus"
+        />
+
         <section
           v-if="journey?.RealtimeJourney?.ActivelyTracked && realtimeLastUpdatedAt"
           class="rounded-xl border border-green-100 bg-green-50 px-4 py-3 dark:border-green-900/50 dark:bg-green-950/30"
@@ -457,6 +462,7 @@
 
 <script>
 import ServiceIcon from '@/components/ServiceIcon.vue'
+import AccessibilityInformation from '@/components/AccessibilityInformation.vue'
 import Alert from "@/components/Alert.vue"
 import DetailedInformationRail from '@/components/DetailedInformationRail.vue'
 import DepartureTypeIcon from '@/components/DepartureTypeIcon.vue'
@@ -537,6 +543,7 @@ export default {
   components: {
     Alert,
     ServiceIcon,
+    AccessibilityInformation,
     DetailedInformationRail,
     DepartureTypeIcon,
     DatasourceAttributes,
@@ -644,6 +651,49 @@ export default {
       return this.journey?.RealtimeJourney?.DetailedRailInformation ||
         this.journey?.DetailedRailInformation ||
         {}
+    },
+    journeyAccessibilityProfile() {
+      if (this.journey?.Accessibility) return this.journey.Accessibility
+      const trains = this.detailedRailTrains
+      const profiles = trains.map(train => train.Accessibility || {})
+      if (!profiles.some(profile => Object.keys(profile).length)) return null
+
+      const statusFields = [
+        'MobilityImpairedAccess', 'WheelchairAccess', 'StepFreeAccess', 'LiftFreeAccess',
+        'EscalatorFreeAccess', 'ServicesUsuallyAccessible', 'LowFloor', 'Ramp', 'Hoist',
+        'AssistanceAvailable', 'AudioInformation', 'AudioForHearingImpaired', 'VisualInformation',
+        'VisualForVisuallyImpaired', 'TactileGuidance', 'LargePrintInformation', 'GuideDogsAllowed',
+        'AutomaticDoors'
+      ]
+      const combined = {}
+      for (const field of statusFields) {
+        const values = profiles.map(profile => profile[field] || '')
+        const reported = [...new Set(values.filter(Boolean))]
+        if (!reported.length) continue
+        const known = reported.filter(value => value !== 'unknown')
+        const knownHasYes = known.includes('yes')
+        const knownHasNo = known.includes('no')
+        if (knownHasYes && knownHasNo) {
+          combined[field] = 'partial'
+        } else if (values.some(value => !value || value === 'unknown')) {
+          combined[field] = 'unknown'
+        } else if (reported.length > 1) {
+          combined[field] = 'partial'
+        } else {
+          combined[field] = reported[0]
+        }
+      }
+      return combined
+    },
+    journeyWheelchairStatus() {
+      if (this.journeyAccessibilityProfile?.WheelchairAccess) {
+        return this.journeyAccessibilityProfile.WheelchairAccess
+      }
+      const scheduledStatus = Number(this.journey?.WheelchairAccessible)
+      if (scheduledStatus === 1) return 'yes'
+      if (scheduledStatus === 2) return 'no'
+      const train = this.detailedRailTrains.find(item => item.DisabledAccess)
+      return train ? 'yes' : ''
     },
     detailedRailTrains() {
       return [...(this.detailedRailInfo.Trains || [])].sort((first, second) => {

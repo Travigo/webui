@@ -68,6 +68,13 @@
       </div>
     </PageHeader>
 
+    <AccessibilityInformation
+      :profile="stop.Accessibility"
+      :legacy-wheelchair-status="stop.WheelchairBoarding"
+      :pathways="stop.AccessibilityPathways"
+      :platforms="stop.Platforms"
+    />
+
     <ServiceAlertList
       :alerts="serviceAlerts"
       :max-visible="1"
@@ -244,8 +251,8 @@
                     </div>
 
                     <div class="mt-3 flex flex-wrap gap-2">
-                      <span class="rounded-full px-2.5 py-1 text-xs font-bold" :class="item.Accessible ? 'bg-green-50 text-green-700' : 'bg-slate-100 text-slate-500'">
-                        {{ item.Accessible ? 'Accessible' : 'Not marked accessible' }}
+                      <span class="rounded-full px-2.5 py-1 text-xs font-bold" :class="wheelchairAccessClasses(item.WheelchairAccess, item.Accessible)">
+                        {{ wheelchairAccessLabel(item.WheelchairAccess, item.Accessible) }}
                       </span>
                       <span v-if="item.OperatorName" class="rounded-full bg-brand-blue/10 px-2.5 py-1 text-xs font-bold text-brand-blue">
                         {{ item.OperatorName }}
@@ -282,8 +289,8 @@
                       </span>
                     </div>
                     <div class="mt-3 flex flex-wrap gap-2">
-                      <span class="rounded-full px-2.5 py-1 text-xs font-bold" :class="toilet.Accessible ? 'bg-green-50 text-green-700' : 'bg-slate-100 text-slate-500'">
-                        {{ toilet.Accessible ? 'Accessible' : 'Not marked accessible' }}
+                      <span class="rounded-full px-2.5 py-1 text-xs font-bold" :class="wheelchairAccessClasses(toilet.WheelchairAccess, toilet.Accessible)">
+                        {{ wheelchairAccessLabel(toilet.WheelchairAccess, toilet.Accessible) }}
                       </span>
                       <span class="rounded-full px-2.5 py-1 text-xs font-bold" :class="toilet.Cost ? 'bg-amber-50 text-amber-700' : 'bg-green-50 text-green-700'">
                         {{ toilet.Cost ? 'Paid' : 'Free' }}
@@ -324,6 +331,7 @@
 
 <script>
 import ServiceIcon from '@/components/ServiceIcon.vue'
+import AccessibilityInformation from '@/components/AccessibilityInformation.vue'
 import Alert from '@/components/Alert.vue'
 import DatasourceAttributes from "@/components/DatasourceAttributes.vue"
 import EntityActionButtons from '@/components/EntityActionButtons.vue'
@@ -431,6 +439,7 @@ export default {
   },
   components: {
     ServiceIcon,
+    AccessibilityInformation,
     Alert,
     DatasourceAttributes,
     EntityActionButtons,
@@ -542,6 +551,21 @@ export default {
     }
   },
   methods: {
+    wheelchairAccessClasses(status, legacyAccessible) {
+      const resolved = status || (legacyAccessible ? 'yes' : '')
+      if (resolved === 'yes') return 'bg-green-50 text-green-700'
+      if (resolved === 'no') return 'bg-red-50 text-red-700'
+      if (resolved === 'partial') return 'bg-amber-50 text-amber-800'
+      return 'bg-slate-100 text-slate-500'
+    },
+    wheelchairAccessLabel(status, legacyAccessible) {
+      const resolved = status || (legacyAccessible ? 'yes' : '')
+      if (resolved === 'yes') return 'Wheelchair accessible'
+      if (resolved === 'no') return 'Not wheelchair accessible'
+      if (resolved === 'partial') return 'Limited wheelchair access'
+      if (resolved === 'unknown') return 'Wheelchair status unknown'
+      return 'Wheelchair access not reported'
+    },
     plannerRoute(field) {
       return {
         name: 'journeyplanner/home',

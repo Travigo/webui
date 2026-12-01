@@ -103,6 +103,7 @@ import ServiceAlertCard from '@/components/ServiceAlertCard.vue'
 const ALERT_FALLBACKS = {
   Information: { title: 'Service update', tone: 'info' },
   Warning: { title: 'Service warning', tone: 'warning' },
+  AccessibilityIssue: { title: 'Accessibility issue', tone: 'warning' },
   StopClosed: { title: 'Stop closed', tone: 'error' },
   ServiceSuspended: { title: 'Service suspended', tone: 'error' },
   ServicePartSuspended: { title: 'Service suspended', tone: 'error' },

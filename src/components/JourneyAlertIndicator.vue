@@ -45,6 +45,7 @@ const ERROR_ALERT_TYPES = [
 
 const WARNING_ALERT_TYPES = [
   'Warning',
+  'AccessibilityIssue',
   'Delays',
   'MinorDelays',
   'JourneyDelayed'

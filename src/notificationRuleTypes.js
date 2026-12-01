@@ -20,6 +20,7 @@ const PLATFORM_EVENT_TYPES = new Set([
 const SERVICE_ALERT_TYPE_OPTIONS = [
   { value: 'Information', label: 'Service update' },
   { value: 'Warning', label: 'Service warning' },
+  { value: 'AccessibilityIssue', label: 'Accessibility issue' },
   { value: 'StopClosed', label: 'Stop closed' },
   { value: 'ServiceSuspended', label: 'Service suspended' },
   { value: 'ServicePartSuspended', label: 'Service part suspended' },
