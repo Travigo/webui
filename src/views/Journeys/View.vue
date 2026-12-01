@@ -210,6 +210,15 @@
                     Doors {{ doorSideByStop[point.stop.PrimaryIdentifier] }}
                   </span>
                 </div>
+                <div v-if="stopOccupancyText(point)" class="mt-1.5">
+                  <span
+                    class="inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-1 text-xs font-bold text-amber-800 dark:bg-amber-500/10 dark:text-amber-200"
+                    :title="stopOccupancyTitle(point)"
+                  >
+                    <span class="material-symbols-outlined text-[14px]" aria-hidden="true">groups</span>
+                    {{ stopOccupancyText(point) }}
+                  </span>
+                </div>
               </div>
 
               <div class="min-w-[4.75rem] text-right">
@@ -299,14 +308,14 @@
         </section>
 
         <section
-          v-if="journey?.RealtimeJourney?.Occupancy?.OccupancyAvailable"
+          v-if="hasOccupancyDetails"
           class="rounded-xl border border-slate-100 bg-slate-50 p-4"
         >
           <h2 class="text-sm font-bold text-slate-950">Occupancy</h2>
           <div class="mt-3 grid gap-3 sm:grid-cols-3">
             <div class="rounded-xl bg-white p-3">
               <p class="text-xs font-semibold text-slate-500">Overall</p>
-              <p class="mt-1 text-lg font-bold text-slate-950">{{ pretty.occupancyDescription(journey?.RealtimeJourney?.Occupancy.TotalPercentageOccupancy) }}</p>
+              <p class="mt-1 text-lg font-bold text-slate-950">{{ journey?.RealtimeJourney?.Occupancy?.OccupancyAvailable ? pretty.occupancyDescription(journey?.RealtimeJourney?.Occupancy.TotalPercentageOccupancy) : 'Not reported' }}</p>
             </div>
             <div class="rounded-xl bg-white p-3" v-if="journey?.RealtimeJourney?.Occupancy.SeatedInformation">
               <p class="text-xs font-semibold text-slate-500">Seats</p>
@@ -388,7 +397,7 @@
           </dl>
         </section>
 
-        <section v-if="!journey?.RealtimeJourney?.Occupancy?.OccupancyAvailable && !hasDetailedRailDetails && !vehicleDetailItems.length" class="rounded-xl bg-amber-50 px-3 py-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+        <section v-if="!hasOccupancyDetails && !hasDetailedRailDetails && !vehicleDetailItems.length" class="rounded-xl bg-amber-50 px-3 py-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
           No extra journey details are available.
         </section>
       </div>
@@ -651,6 +660,10 @@ export default {
       return this.journey?.RealtimeJourney?.DetailedRailInformation ||
         this.journey?.DetailedRailInformation ||
         {}
+    },
+    hasOccupancyDetails() {
+      const occupancy = this.journey?.RealtimeJourney?.Occupancy
+      return Boolean(occupancy?.OccupancyAvailable || occupancy?.SeatedInformation || occupancy?.WheelchairInformation)
     },
     journeyAccessibilityProfile() {
       if (this.journey?.Accessibility) return this.journey.Accessibility
@@ -970,6 +983,65 @@ export default {
     },
     pointCancelled(point) {
       return point.realtime && point.realtime.Cancelled
+    },
+    occupancyStatusText(status) {
+      const labels = {
+        EMPTY: 'Empty',
+        MANY_SEATS_AVAILABLE: 'Many seats available',
+        FEW_SEATS_AVAILABLE: 'Few seats available',
+        SEATS_AVAILABLE: 'Seats available',
+        STANDING_AVAILABLE: 'Standing room available',
+        STANDING_ROOM_ONLY: 'Standing room only',
+        CRUSHED_STANDING_ROOM_ONLY: 'Very crowded',
+        FULL: 'Full',
+        NOT_ACCEPTING_PASSENGERS: 'Not accepting passengers',
+        NOT_BOARDABLE: 'Not boarding'
+      }
+      const normalizedStatus = String(status || '')
+        .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+        .replace(/[\s-]+/g, '_')
+        .toUpperCase()
+      return labels[normalizedStatus] || ''
+    },
+    occupancyPercentageText(occupancy) {
+      const rawPercentage = occupancy?.Percentage
+      if (rawPercentage === null || rawPercentage === undefined || rawPercentage === '') return ''
+      const percentage = Number(rawPercentage)
+      if (!Number.isFinite(percentage) || percentage < 0) return ''
+      if (occupancy.PercentageType === 'Threshold') {
+        return percentage === 0 ? 'Load reported' : `At least ${percentage}% full`
+      }
+      if (occupancy.PercentageType === 'Estimated') return `About ${percentage}% full`
+      return `${percentage}% full`
+    },
+    stopOccupancyText(point) {
+      const occupancy = point?.realtime?.Occupancy
+      if (!occupancy) return ''
+      const status = this.occupancyStatusText(occupancy.Status)
+      const restricted = status === 'Not boarding' || status === 'Not accepting passengers'
+      const value = restricted ? status : this.occupancyPercentageText(occupancy) || status
+      if (!value) return ''
+      const timing = occupancy.Timing === 'AfterDeparture'
+        ? 'After departure'
+        : occupancy.Timing === 'AtStop' ? 'At stop' : 'On arrival'
+      const estimateLabel = occupancy.PercentageType === 'Estimated' && !restricted ? 'Estimated, ' : ''
+      return `${timing}: ${estimateLabel}${value}`
+    },
+    stopOccupancyTitle(point) {
+      const occupancy = point?.realtime?.Occupancy
+      const status = this.occupancyStatusText(occupancy?.Status)
+      const location = occupancy?.Timing === 'AfterDeparture'
+        ? `after departure from ${point?.stop?.PrimaryName || 'this stop'}`
+        : occupancy?.Timing === 'AtStop'
+          ? `at ${point?.stop?.PrimaryName || 'this stop'}`
+          : `on arrival at ${point?.stop?.PrimaryName || 'this stop'}`
+      if (status === 'Not boarding' || status === 'Not accepting passengers') return `${status} ${location}`
+      const value = occupancy?.PercentageType === 'Threshold'
+        ? 'Provider-reported load threshold'
+        : occupancy?.PercentageType === 'Measured'
+          ? 'Latest reported vehicle load'
+          : 'Estimated vehicle load'
+      return `${value} ${location}`
     },
     pointSetdownOnly(point) {
       return point.activity?.length == 1 && point.activity[0] == 'Setdown' && !point?.lastOne
