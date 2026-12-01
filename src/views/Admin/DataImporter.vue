@@ -260,17 +260,30 @@
 
       <Panel title="Selected run" subtitle="Choose a stage, then a task to read its log." icon="account_tree" :padded="false">
           <template #actions>
-            <button
-              type="button"
-              class="inline-flex h-9 items-center justify-center gap-2 rounded-xl bg-red-50 px-3 text-sm font-bold text-red-600 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-red-500/10 dark:text-red-300 dark:hover:bg-red-500/20"
-              :disabled="!canCancelSelectedRun || cancellingRun"
-              @click="cancelRun"
-            >
-              <span class="material-symbols-outlined text-[19px]" :class="{ 'animate-spin': cancellingRun }">
-                {{ cancellingRun ? 'progress_activity' : 'cancel' }}
-              </span>
-              Cancel
-            </button>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                class="inline-flex h-9 items-center justify-center gap-2 rounded-xl bg-brand-blue px-3 text-sm font-bold text-white transition hover:bg-brand-blue/90 disabled:cursor-not-allowed disabled:opacity-60"
+                :disabled="!canRetrySelectedRun || retryingRun"
+                @click="retryRun"
+              >
+                <span class="material-symbols-outlined text-[19px]" :class="{ 'animate-spin': retryingRun }">
+                  {{ retryingRun ? 'progress_activity' : 'replay' }}
+                </span>
+                {{ retryingRun ? 'Retrying...' : 'Retry run' }}
+              </button>
+              <button
+                type="button"
+                class="inline-flex h-9 items-center justify-center gap-2 rounded-xl bg-red-50 px-3 text-sm font-bold text-red-600 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-red-500/10 dark:text-red-300 dark:hover:bg-red-500/20"
+                :disabled="!canCancelSelectedRun || cancellingRun"
+                @click="cancelRun"
+              >
+                <span class="material-symbols-outlined text-[19px]" :class="{ 'animate-spin': cancellingRun }">
+                  {{ cancellingRun ? 'progress_activity' : 'cancel' }}
+                </span>
+                Cancel
+              </button>
+            </div>
           </template>
 
           <div v-if="!selectedRunId" class="px-4 py-5 text-sm font-medium text-slate-500 dark:text-slate-400 sm:px-5">
@@ -525,6 +538,7 @@ export default {
       auth0: useAuth0(),
       batchRunnerError: '',
       cancellingRun: false,
+      retryingRun: false,
       continueOnFailure: true,
       expandedPlanGroups: [],
       forceImport: false,
@@ -562,6 +576,9 @@ export default {
     },
     canCancelSelectedRun() {
       return !this.selectedRun?.cancelRequested && this.isActiveStatus(this.selectedRun?.status)
+    },
+    canRetrySelectedRun() {
+      return Boolean(this.selectedRunId && this.selectedRun && !this.isActiveStatus(this.selectedRun.status))
     },
     filteredRuns() {
       if (this.runStatusFilter === 'all') {
@@ -944,6 +961,29 @@ export default {
         this.showToast(this.errorMessage(error, 'Import run could not be started.'), 'error')
       } finally {
         this.startingRun = false
+      }
+    },
+    async retryRun() {
+      if (!this.canRetrySelectedRun || this.retryingRun) {
+        return
+      }
+
+      this.retryingRun = true
+
+      try {
+        const auth0token = await getApiAccessToken(this.auth0)
+        const run = await this.batchApiPost(`/runs/${encodeURIComponent(this.selectedRunId)}/retry?view=summary`, {}, auth0token)
+        this.selectedRunId = run.id
+        this.selectedStageKey = ''
+        this.selectedTaskId = ''
+        this.taskStatusFilter = 'all'
+        this.showToast(`Import run ${run.id} started with the saved settings.`, 'success')
+        await this.loadBatchRunner()
+      } catch (error) {
+        console.log(error)
+        this.showToast(this.errorMessage(error, 'Import run could not be retried.'), 'error')
+      } finally {
+        this.retryingRun = false
       }
     },
     async cancelRun() {
