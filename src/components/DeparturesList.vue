@@ -6,6 +6,14 @@
     No upcoming {{ boardType }} at this stop
   </Notice>
   <div v-else-if="variant === 'compact'" class="divide-y divide-slate-100 dark:divide-slate-800">
+    <div v-if="emptyTodayDateLabel" class="px-3 py-2">
+      <div class="text-center text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+        Today · {{ emptyTodayDateLabel }}
+      </div>
+      <Notice type="neutral" icon="event_busy" class="mt-2" role="status" aria-live="polite">
+        Nothing running today
+      </Notice>
+    </div>
     <div v-for="(departure, index) in this.departures" v-bind:key="departure.OccurrenceIdentifier || `${departure.Journey?.PrimaryIdentifier}-${index}`">
       <div class="px-3 pt-2 text-center text-xs font-semibold uppercase tracking-wide text-slate-600 sm:pt-3 dark:text-slate-300" v-if="this.departureDayChange(index)">
         {{ departureDayLabel(index) }}
@@ -242,6 +250,18 @@ export default {
     }
   },
   computed: {
+    emptyTodayDateLabel() {
+      if (!this.departures?.length) return ''
+
+      const referenceDate = this.validDateTime(this.boardReferenceTime) || DateTime.now().setZone(this.boardTimezone)
+      const today = DateTime.now().setZone(this.boardTimezone)
+      if (!referenceDate.hasSame(today, 'day')) return ''
+
+      const firstDepartureDate = this.normalisedDepartureDates[0]
+      if (!firstDepartureDate || firstDepartureDate.startOf('day').toMillis() <= referenceDate.startOf('day').toMillis()) return ''
+
+      return referenceDate.toFormat('cccc d LLL')
+    },
     normalisedDepartureDates() {
       const referenceDate = this.validDateTime(this.boardReferenceTime) || DateTime.now().setZone(this.boardTimezone)
       let previousDate = null
