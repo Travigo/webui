@@ -205,29 +205,56 @@
           No runs have been recorded yet.
         </div>
 
-        <div v-else class="grid max-h-80 gap-2 overflow-y-auto overscroll-contain p-3 sm:max-h-96 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-          <button
-            v-for="run in runs"
-            v-bind:key="run.id"
-            type="button"
-            class="rounded-xl border p-3 text-left transition hover:border-brand-blue/20 hover:bg-brand-blue/10 dark:hover:border-brand-blue/40 dark:hover:bg-brand-blue/100/10"
-            :class="run.id === selectedRunId ? 'border-brand-blue/40 bg-brand-blue/10 dark:border-brand-blue/40 dark:bg-brand-blue/100/10' : 'border-slate-100 bg-slate-50 dark:border-slate-800 dark:bg-slate-800'"
-            @click="selectRun(run.id)"
-          >
-            <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0">
-                <h2 class="break-all text-sm font-bold text-slate-950 dark:text-slate-100">
-                  {{ run.id }}
-                </h2>
-                <p class="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  {{ formatDate(run.createdAt) }}
-                </p>
-              </div>
-              <span :class="statusClass(runStatus(run), true)">
-                {{ formatStatus(runStatus(run)) }}
-              </span>
+        <div v-else>
+          <div class="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+            <div>
+              <h3 class="text-sm font-bold text-slate-950 dark:text-slate-100">Recent runs</h3>
+              <p class="mt-0.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                Showing {{ filteredRuns.length }} of {{ runs.length }} runs.
+              </p>
             </div>
-          </button>
+            <label class="flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300">
+              <span>Status</span>
+              <select
+                v-model="runStatusFilter"
+                class="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm font-semibold text-slate-800 focus:border-blue-400 focus:ring-blue-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              >
+                <option value="all">All statuses ({{ runs.length }})</option>
+                <option v-for="status in runStatusOptions" :key="status.value" :value="status.value">
+                  {{ formatStatus(status.value) }} ({{ status.count }})
+                </option>
+              </select>
+            </label>
+          </div>
+
+          <div v-if="filteredRuns.length === 0" class="px-4 py-5 text-sm font-medium text-slate-500 dark:text-slate-400 sm:px-5">
+            No runs match this status.
+          </div>
+
+          <div v-else class="grid max-h-80 gap-2 overflow-y-auto overscroll-contain p-3 sm:max-h-96 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            <button
+              v-for="run in filteredRuns"
+              v-bind:key="run.id"
+              type="button"
+              class="rounded-xl border p-3 text-left transition hover:border-brand-blue/20 hover:bg-brand-blue/10 dark:hover:border-brand-blue/40 dark:hover:bg-brand-blue/100/10"
+              :class="run.id === selectedRunId ? 'border-brand-blue/40 bg-brand-blue/10 dark:border-brand-blue/40 dark:bg-brand-blue/100/10' : 'border-slate-100 bg-slate-50 dark:border-slate-800 dark:bg-slate-800'"
+              @click="selectRun(run.id)"
+            >
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <h2 class="break-all text-sm font-bold text-slate-950 dark:text-slate-100">
+                    {{ run.id }}
+                  </h2>
+                  <p class="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    {{ formatDate(run.createdAt) }}
+                  </p>
+                </div>
+                <span :class="statusClass(runStatus(run), true)">
+                  {{ formatStatus(runStatus(run)) }}
+                </span>
+              </div>
+            </button>
+          </div>
         </div>
       </Panel>
 
@@ -512,6 +539,7 @@ export default {
       planTaskPreviewLimit: 6,
       planTaskSelectionInitialized: false,
       refreshingRunner: false,
+      runStatusFilter: 'all',
       taskStatusFilter: 'all',
       runRequestId: 0,
       runDetailError: '',
@@ -535,6 +563,33 @@ export default {
     canCancelSelectedRun() {
       return !this.selectedRun?.cancelRequested && this.isActiveStatus(this.selectedRun?.status)
     },
+    filteredRuns() {
+      if (this.runStatusFilter === 'all') {
+        return this.runs
+      }
+      return this.runs.filter(run => this.normalisedRunStatus(run) === this.runStatusFilter)
+    },
+    runStatusOptions() {
+      const counts = this.runs.reduce((result, run) => {
+        const status = this.normalisedRunStatus(run)
+        result[status] = (result[status] || 0) + 1
+        return result
+      }, {})
+      const statusOrder = ['pending', 'checking', 'running', 'cancelling', 'skipped', 'succeeded', 'failed', 'cancelled']
+      const statuses = Object.keys(counts).sort((left, right) => {
+        const leftOrder = statusOrder.indexOf(left)
+        const rightOrder = statusOrder.indexOf(right)
+
+        if (leftOrder === -1 && rightOrder === -1) return left.localeCompare(right)
+        if (leftOrder === -1) return 1
+        if (rightOrder === -1) return -1
+        return leftOrder - rightOrder
+      })
+      if (this.runStatusFilter !== 'all' && !statuses.includes(this.runStatusFilter)) {
+        statuses.push(this.runStatusFilter)
+      }
+      return statuses.map(value => ({ value, count: counts[value] || 0 }))
+    },
     isAuthenticated() {
       return auth0Value(this.auth0.isAuthenticated) === true
     },
@@ -554,7 +609,7 @@ export default {
         result[status] = (result[status] || 0) + 1
         return result
       }, {})
-      const statusOrder = ['pending', 'checking', 'running', 'skipped', 'succeeded', 'failed', 'cancelled']
+      const statusOrder = ['pending', 'checking', 'running', 'skipped', 'succeeded', 'failed', 'missing', 'cancelled']
       const statuses = Object.keys(counts).sort((left, right) => {
         const leftOrder = statusOrder.indexOf(left)
         const rightOrder = statusOrder.indexOf(right)
@@ -1153,6 +1208,10 @@ export default {
         return 'failed'
       }
 
+      if (statuses.some(status => status === 'missing')) {
+        return 'missing'
+      }
+
       if (statuses.some(status => status === 'running')) {
         return 'running'
       }
@@ -1185,7 +1244,7 @@ export default {
         result[status] = (result[status] || 0) + 1
         return result
       }, {})
-      const details = ['running', 'checking', 'pending', 'failed', 'succeeded', 'cancelled', 'skipped']
+      const details = ['running', 'checking', 'pending', 'failed', 'missing', 'succeeded', 'cancelled', 'skipped']
         .filter(status => counts[status])
         .map(status => `${counts[status]} ${status}`)
 
@@ -1193,6 +1252,9 @@ export default {
     },
     runStatus(run) {
       return run.cancelRequested && this.isActiveStatus(run.status) ? 'cancelling' : run.status
+    },
+    normalisedRunStatus(run) {
+      return String(this.runStatus(run) || 'unknown').toLowerCase()
     },
     normalisedTaskStatus(task) {
       return String(task.status || 'unknown').toLowerCase()
@@ -1209,6 +1271,7 @@ export default {
       return {
         succeeded: 'check_circle',
         failed: 'error',
+        missing: 'cloud_off',
         running: 'progress_activity',
         checking: 'progress_activity',
         cancelling: 'progress_activity',
@@ -1225,6 +1288,7 @@ export default {
       const tone = {
         succeeded: 'border-green-100 bg-green-50 text-green-700 dark:border-green-500/30 dark:bg-green-500/10 dark:text-green-100',
         failed: 'border-red-100 bg-red-50 text-red-600 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-100',
+        missing: 'border-violet-100 bg-violet-50 text-violet-700 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-100',
         running: 'border-amber-100 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100',
         pending: 'border-brand-blue/20 bg-brand-blue/10 text-brand-blue dark:border-brand-blue/40 dark:bg-brand-blue/100/10 dark:text-brand-blue-light',
         cancelled: 'border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300',
@@ -1237,6 +1301,7 @@ export default {
       return {
         succeeded: 'bg-green-500',
         failed: 'bg-red-500',
+        missing: 'bg-violet-500',
         running: 'bg-amber-500',
         checking: 'bg-amber-500',
         cancelling: 'bg-amber-500',
