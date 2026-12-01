@@ -668,7 +668,13 @@ export default {
 
       return [
         { title: 'Transport Types', items: this.formatEntries(stat.transporttypes) },
-        { title: 'Countries', items: this.formatEntries(stat.countries) },
+        {
+          title: 'Countries',
+          items: this.formatEntries(stat.countries).map(item => ({
+            ...item,
+            name: Pretty.countryLabel(item.name)
+          }))
+        },
         { title: 'Datasets', items: this.formatEntries(stat.datasets) },
         { title: 'Providers', items: this.formatEntries(stat.providers) },
         { title: 'Alert Types', items: this.formatEntries(stat.alerttypes) },
