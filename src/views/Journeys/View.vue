@@ -98,7 +98,7 @@
     />
 
     <section class="ui-panel">
-      <TabBar :tabs="tabs" :model-value="currentTab" @update:model-value="changeTab" />
+      <TabBar :key="$route.path" :tabs="tabs" :model-value="currentTab" :storage-key="`journey:${$route.path}`" @update:model-value="changeTab" />
 
       <Transition name="ui-fade" @leave="(_, remove) => remove()">
       <div v-if="currentTab === 'timeline'" key="timeline" class="xl:grid xl:grid-cols-[15rem_minmax(0,1fr)]">
@@ -905,6 +905,13 @@ export default {
     }
   },
   watch: {
+    '$route.path'(path, previous) {
+      if (path !== previous) {
+        sessionStorage.removeItem(`journey:${previous}`)
+        sessionStorage.removeItem(`journey:${path}`)
+        this.currentTab = 'timeline'
+      }
+    },
     journeyResourceKey() {
       if (this.$route.name !== 'journeys/view') return
       this.journey = null
@@ -1538,6 +1545,7 @@ export default {
     document.addEventListener('visibilitychange', this.handleVisibilityChange)
   },
   beforeRouteLeave() {
+    sessionStorage.removeItem(`journey:${this.$route.path}`)
     this.stopPolling()
   },
   beforeUnmount() {

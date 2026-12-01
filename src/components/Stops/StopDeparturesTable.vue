@@ -4,8 +4,10 @@
   >
     <TabBar
       v-if="showTabs"
+      :key="storageKey"
       :tabs="tabs"
       :model-value="activeTab"
+      :storage-key="storageKey"
       @update:model-value="changeTab"
     />
 
@@ -121,6 +123,10 @@ export default {
     showMap: {
       type: Boolean,
       default: false
+    },
+    storageKey: {
+      type: String,
+      default: ''
     }
   },
   emits: ['update:modelValue', 'tab-change', 'retry-departures', 'retry-arrivals'],

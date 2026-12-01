@@ -100,6 +100,7 @@
       :arrivals-error="arrivalsError"
       :board-reference-time="boardReferenceTime"
       :show-details="false"
+      :storage-key="`stop:${$route.path}`"
       show-map
       v-model="currentTab"
       @tab-change="changeTab"
@@ -534,6 +535,13 @@ export default {
     }
   },
   watch: {
+    '$route.path'(path, previous) {
+      if (path !== previous) {
+        sessionStorage.removeItem(`stop:${previous}`)
+        sessionStorage.removeItem(`stop:${path}`)
+        this.currentTab = this.$route.query.board === 'arrivals' ? 'arrivals' : 'departures'
+      }
+    },
     '$route.params.id'(id, previous) {
       if (id === previous) return
       this.boardAbort?.abort(); this.boardRequestId++
@@ -971,7 +979,8 @@ export default {
     document.addEventListener('visibilitychange', this.handleVisibilityChange)
     document.addEventListener('pointerdown', this.handlePlannerOutsidePointer, true)
   },
-  beforeRouteLeave() {  
+  beforeRouteLeave() {
+    sessionStorage.removeItem(`stop:${this.$route.path}`)
     this.stopPolling()
   },
   beforeUnmount() {
