@@ -115,7 +115,7 @@ export default {
       }).filter(Boolean)
     },
     canExpandRouteLabels() {
-      return !this.compact && this.serviceCount > 1 && this.allServiceLabels.length > 0
+      return !this.compact && this.serviceCount > 0 && this.allServiceLabels.length > 0
     },
     showServiceLabels() {
       return this.canExpandRouteLabels && this.showRouteLabels
