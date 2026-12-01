@@ -264,6 +264,7 @@
         <AccessibilityInformation
           :profile="journeyAccessibilityProfile"
           :legacy-wheelchair-status="journeyWheelchairStatus"
+          compact
         />
 
         <section

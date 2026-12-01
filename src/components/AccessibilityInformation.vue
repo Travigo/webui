@@ -1,20 +1,46 @@
 <template>
   <section
     v-if="rows.length || facts.length || pathwaySummaries.length || platformSummaries.length || profile?.Note || profile?.InformationURL"
-    class="rounded-xl border border-[var(--ui-border)] bg-[var(--ui-panel)] p-4 sm:p-5"
+    class="rounded-xl border border-[var(--ui-border)] bg-[var(--ui-panel)]"
+    :class="compact ? 'p-3 sm:p-4' : 'p-4 sm:p-5'"
     aria-labelledby="accessibility-heading"
   >
-    <div class="flex items-start gap-3">
-      <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-blue/10 text-brand-blue dark:bg-brand-blue/100/10 dark:text-brand-blue-light">
-        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">accessible</span>
+    <div :class="compact ? 'flex items-center gap-2.5' : 'flex items-start gap-3'">
+      <span class="flex shrink-0 items-center justify-center rounded-xl bg-brand-blue/10 text-brand-blue dark:bg-brand-blue/100/10 dark:text-brand-blue-light" :class="compact ? 'h-8 w-8' : 'h-10 w-10'">
+        <span class="material-symbols-outlined" :class="compact ? 'text-[19px]' : 'text-[22px]'" aria-hidden="true">accessible</span>
       </span>
       <div class="min-w-0">
-        <h2 id="accessibility-heading" class="text-sm font-bold text-[var(--ui-text)] sm:text-base">Accessibility</h2>
-        <p class="mt-1 text-sm text-[var(--ui-muted)]">Only details supplied by the data source are shown. Missing details are unreported.</p>
+        <h2 id="accessibility-heading" class="font-bold text-[var(--ui-text)]" :class="compact ? 'text-sm' : 'text-sm sm:text-base'">Accessibility</h2>
+        <p v-if="!compact" class="mt-1 text-sm text-[var(--ui-muted)]">Only details supplied by the data source are shown. Missing details are unreported.</p>
       </div>
     </div>
 
-    <dl v-if="rows.length" class="mt-4 grid gap-2 sm:grid-cols-2">
+    <dl v-if="compact && summaryRows.length" class="mt-3 flex flex-wrap gap-1.5">
+      <div v-for="row in summaryRows" :key="row.key" class="inline-flex items-center gap-1.5 rounded-lg bg-[var(--ui-subtle)] px-2.5 py-1.5 text-xs">
+        <dt class="font-semibold text-[var(--ui-muted)]">{{ compactLabel(row) }}</dt>
+        <dd class="rounded-full px-2 py-0.5 font-bold" :class="statusClasses(row.status)">{{ statusLabel(row.status) }}</dd>
+      </div>
+    </dl>
+
+    <details v-if="compact && (detailRows.length || facts.length)" class="mt-2.5 border-t border-[var(--ui-border)] pt-2.5">
+      <summary class="min-h-8 cursor-pointer text-xs font-semibold text-brand-blue dark:text-brand-blue-light">
+        More accessibility details<span v-if="detailCount"> ({{ detailCount }})</span>
+      </summary>
+      <dl v-if="detailRows.length" class="mt-2 grid gap-2 sm:grid-cols-2">
+        <div v-for="row in detailRows" :key="row.key" class="flex items-center justify-between gap-3 rounded-lg bg-[var(--ui-subtle)] px-3 py-2 text-sm">
+          <dt class="font-semibold text-[var(--ui-muted)]">{{ row.label }}</dt>
+          <dd class="shrink-0 rounded-full px-2.5 py-1 text-xs font-bold" :class="statusClasses(row.status)">{{ statusLabel(row.status) }}</dd>
+        </div>
+      </dl>
+      <dl v-if="facts.length" class="mt-2 grid gap-2 sm:grid-cols-2">
+        <div v-for="fact in facts" :key="fact.label" class="rounded-lg bg-[var(--ui-subtle)] px-3 py-2 text-sm">
+          <dt class="font-semibold text-[var(--ui-muted)]">{{ fact.label }}</dt>
+          <dd class="mt-1 font-bold text-[var(--ui-text)]">{{ fact.value }}</dd>
+        </div>
+      </dl>
+    </details>
+
+    <dl v-if="!compact && rows.length" class="mt-4 grid gap-2 sm:grid-cols-2">
       <div
         v-for="row in rows"
         :key="row.key"
@@ -27,7 +53,7 @@
       </div>
     </dl>
 
-    <dl v-if="facts.length" class="mt-3 grid gap-2 sm:grid-cols-2">
+    <dl v-if="!compact && facts.length" class="mt-3 grid gap-2 sm:grid-cols-2">
       <div
         v-for="fact in facts"
         :key="fact.label"
@@ -140,6 +166,10 @@ export default {
       type: Object,
       default: null
     },
+    compact: {
+      type: Boolean,
+      default: false
+    },
     legacyWheelchairStatus: {
       type: [String, Number],
       default: ''
@@ -167,6 +197,17 @@ export default {
       }
 
       return rows
+    },
+    summaryRows() {
+      const priorities = ['WheelchairAccess', 'StepFreeAccess', 'MobilityImpairedAccess']
+      return priorities.map(key => this.rows.find(row => row.key === key)).filter(Boolean)
+    },
+    detailRows() {
+      const summaryKeys = new Set(this.summaryRows.map(row => row.key))
+      return this.rows.filter(row => !summaryKeys.has(row.key))
+    },
+    detailCount() {
+      return this.detailRows.length + this.facts.length
     },
     facts() {
       const profile = this.profile || {}
@@ -250,6 +291,13 @@ export default {
     }
   },
   methods: {
+    compactLabel(row) {
+      return {
+        WheelchairAccess: 'Wheelchair',
+        StepFreeAccess: 'Step-free',
+        MobilityImpairedAccess: 'Mobility'
+      }[row.key] || row.label
+    },
     statusLabel(status) {
       return {
         yes: 'Available',
