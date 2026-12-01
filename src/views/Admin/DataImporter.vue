@@ -288,10 +288,27 @@
               </dl>
             </div>
 
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5 dark:border-slate-800 dark:bg-slate-900/40 sm:px-5">
+              <label for="task-status-filter" class="text-sm font-semibold text-slate-600 dark:text-slate-300">
+                Filter tasks by status
+              </label>
+              <select
+                id="task-status-filter"
+                v-model="taskStatusFilter"
+                aria-label="Filter tasks by status"
+                class="h-9 min-w-40 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 outline-none transition focus:border-brand-blue/50 focus:ring-2 focus:ring-brand-blue/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              >
+                <option value="all">All statuses ({{ selectedRun.tasks?.length || 0 }})</option>
+                <option v-for="status in taskStatusOptions" :key="status.value" :value="status.value">
+                  {{ formatStatus(status.value) }} ({{ status.count }})
+                </option>
+              </select>
+            </div>
+
             <div class="space-y-4 p-4 sm:p-5">
               <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
                 <button
-                  v-for="stage in workflowStages"
+                  v-for="stage in filteredWorkflowStages"
                   v-bind:key="stage.key"
                   type="button"
                   class="inline-flex min-h-10 max-w-72 shrink-0 items-center gap-2 rounded-xl border px-3 text-left text-xs font-bold transition"
@@ -305,7 +322,8 @@
               </div>
 
               <div v-if="!selectedWorkflowStage" class="rounded-xl bg-slate-50 px-4 py-5 text-sm font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                Select a workflow stage.
+                <template v-if="taskStatusFilter === 'all'">Select a workflow stage.</template>
+                <template v-else>No {{ formatStatus(taskStatusFilter).toLowerCase() }} tasks found in this run.</template>
               </div>
 
               <div v-else class="grid gap-4 lg:grid-cols-[minmax(18rem,0.38fr)_minmax(0,1fr)]">
@@ -494,6 +512,7 @@ export default {
       planTaskPreviewLimit: 6,
       planTaskSelectionInitialized: false,
       refreshingRunner: false,
+      taskStatusFilter: 'all',
       runRequestId: 0,
       runDetailError: '',
       runs: [],
@@ -528,6 +547,55 @@ export default {
 
       return [...PLAN_GROUP_ORDER, ...extraGroups].filter(group => Array.isArray(groups[group]))
     },
+    taskStatusOptions() {
+      const tasks = this.selectedRun?.tasks || []
+      const counts = tasks.reduce((result, task) => {
+        const status = this.normalisedTaskStatus(task)
+        result[status] = (result[status] || 0) + 1
+        return result
+      }, {})
+      const statusOrder = ['pending', 'checking', 'running', 'skipped', 'succeeded', 'failed', 'cancelled']
+      const statuses = Object.keys(counts).sort((left, right) => {
+        const leftOrder = statusOrder.indexOf(left)
+        const rightOrder = statusOrder.indexOf(right)
+
+        if (leftOrder === -1 && rightOrder === -1) {
+          return left.localeCompare(right)
+        }
+        if (leftOrder === -1) {
+          return 1
+        }
+        if (rightOrder === -1) {
+          return -1
+        }
+
+        return leftOrder - rightOrder
+      })
+
+      if (this.taskStatusFilter !== 'all' && !statuses.includes(this.taskStatusFilter)) {
+        statuses.push(this.taskStatusFilter)
+      }
+
+      return statuses.map(value => ({
+        value,
+        count: counts[value] || 0
+      }))
+    },
+    filteredWorkflowStages() {
+      return this.workflowStages
+        .map(stage => {
+          const tasks = this.taskStatusFilter === 'all'
+            ? stage.tasks
+            : stage.tasks.filter(task => this.normalisedTaskStatus(task) === this.taskStatusFilter)
+
+          return {
+            ...stage,
+            tasks,
+            status: this.stageStatus(tasks)
+          }
+        })
+        .filter(stage => stage.tasks.length > 0)
+    },
     screenTabs() {
       return [
         {
@@ -549,7 +617,7 @@ export default {
       return this.selectedStageTasks.find(task => task.id === this.selectedTaskId)
     },
     selectedWorkflowStage() {
-      return this.workflowStages.find(stage => stage.key === this.selectedStageKey)
+      return this.filteredWorkflowStages.find(stage => stage.key === this.selectedStageKey)
     },
     workflowStages() {
       const tasks = this.selectedRun?.tasks || []
@@ -577,6 +645,22 @@ export default {
     }
   },
   watch: {
+    taskStatusFilter() {
+      if (!this.selectedRun || this.selectedRun.id !== this.selectedRunId) {
+        return
+      }
+
+      const previousStageKey = this.selectedStageKey
+      const previousTaskId = this.selectedTaskId
+      this.reconcileSelectedStage()
+      this.reconcileSelectedTask()
+
+      if (this.selectedStageKey !== previousStageKey || this.selectedTaskId !== previousTaskId) {
+        this.selectedLog = ''
+        this.selectedLogOffset = 0
+        this.loadSelectedTaskLog()
+      }
+    },
     isAuthenticated: {
       immediate: true,
       handler(isAuthenticated) {
@@ -834,6 +918,7 @@ export default {
       this.selectedRunId = runId
       this.selectedStageKey = ''
       this.selectedTaskId = ''
+      this.taskStatusFilter = 'all'
       this.selectedLog = ''
       this.selectedLogOffset = 0
       await this.loadSelectedRun()
@@ -911,6 +996,7 @@ export default {
       this.selectedRunId = ''
       this.selectedStageKey = ''
       this.selectedTaskId = ''
+      this.taskStatusFilter = 'all'
     },
     normaliseRuns(runs) {
       if (!Array.isArray(runs)) {
@@ -932,14 +1018,14 @@ export default {
       }
     },
     reconcileSelectedStage() {
-      if (!this.workflowStages.length) {
+      if (!this.filteredWorkflowStages.length) {
         this.selectedStageKey = ''
         return
       }
 
-      if (!this.selectedStageKey || !this.workflowStages.some(stage => stage.key === this.selectedStageKey)) {
-        const activeStage = this.workflowStages.find(stage => this.isActiveStatus(stage.status))
-        this.selectedStageKey = (activeStage || this.workflowStages[0]).key
+      if (!this.selectedStageKey || !this.filteredWorkflowStages.some(stage => stage.key === this.selectedStageKey)) {
+        const activeStage = this.filteredWorkflowStages.find(stage => this.isActiveStatus(stage.status))
+        this.selectedStageKey = (activeStage || this.filteredWorkflowStages[0]).key
       }
     },
     reconcileSelectedTask() {
@@ -1107,6 +1193,9 @@ export default {
     },
     runStatus(run) {
       return run.cancelRequested && this.isActiveStatus(run.status) ? 'cancelling' : run.status
+    },
+    normalisedTaskStatus(task) {
+      return String(task.status || 'unknown').toLowerCase()
     },
     isActiveStatus(status) {
       return ['pending', 'checking', 'running', 'cancelling'].includes(String(status || '').toLowerCase())
