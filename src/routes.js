@@ -199,5 +199,11 @@ export const routes = [
     },
     component: () => import('./views/Datasources/Provider.vue')
   },
+  {
+    name: 'developers',
+    path: '/developers',
+    meta: { title: 'Developer API' },
+    component: () => import('./views/Developers/Home.vue')
+  },
   { path: '/:path(.*)', component: NotFound },
 ]
