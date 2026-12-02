@@ -8,15 +8,13 @@
       variant="panel"
     >
       <template #actions>
-        <a
-          :href="`${apiRoot}/openapi.json`"
-          target="_blank"
-          rel="noreferrer"
+        <router-link
+          to="/developers/docs"
           class="ui-button-secondary"
         >
           <span class="material-symbols-outlined text-[19px]">description</span>
           API reference
-        </a>
+        </router-link>
       </template>
     </PageHeader>
 
@@ -62,8 +60,9 @@
     </section>
 
     <template v-else>
-      <div v-if="pageError" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-100" role="alert">
+      <div v-if="pageError" class="flex flex-col gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-100 sm:flex-row sm:items-center sm:justify-between" role="alert">
         {{ pageError }}
+        <button type="button" class="shrink-0 font-bold underline" @click="loadPortal">Retry</button>
       </div>
       <div v-if="notice" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-100" role="status">
         {{ notice }}
@@ -82,10 +81,10 @@
             Usage is operational reporting and may arrive a little later. It is not a billing record.
           </p>
         </div>
-        <a :href="`${apiRoot}/openapi.json`" target="_blank" rel="noreferrer" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">
-          <span class="material-symbols-outlined text-[19px]">open_in_new</span>
-          View API contract
-        </a>
+        <router-link to="/developers/docs" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">
+          <span class="material-symbols-outlined text-[19px]">description</span>
+          API reference & quickstart
+        </router-link>
       </section>
 
       <nav class="ui-tab-bar flex" aria-label="Developer dashboard sections">
@@ -234,23 +233,41 @@
               </div>
             </form>
 
-            <div v-if="secretReveal" class="mt-4 rounded-xl border border-emerald-300 bg-emerald-50 p-4 dark:border-emerald-500/40 dark:bg-emerald-500/10" role="status" aria-live="polite">
+            <div v-for="reveal in selectedSecretReveals" :key="reveal.keyId" class="mt-4 rounded-xl border border-emerald-300 bg-emerald-50 p-4 dark:border-emerald-500/40 dark:bg-emerald-500/10" role="status" aria-live="polite">
               <div class="flex items-start gap-3">
                 <span class="material-symbols-outlined text-emerald-700 dark:text-emerald-300">verified_user</span>
                 <div class="min-w-0 flex-1">
-                  <h4 class="text-sm font-bold text-emerald-900 dark:text-emerald-100">Copy this key now</h4>
-                  <p class="mt-1 text-xs text-emerald-800 dark:text-emerald-200">Travigo will not show the secret again after you close this message.</p>
-                  <code class="mt-3 block break-all rounded-lg bg-white/80 p-3 font-mono text-xs text-slate-900 dark:bg-slate-950/60 dark:text-slate-100">{{ secretReveal }}</code>
-                  <div class="mt-3 flex flex-wrap gap-2">
-                    <button type="button" class="ui-button-secondary" @click="copySecret"><span class="material-symbols-outlined text-[18px]">content_copy</span>{{ secretCopied ? 'Copied' : 'Copy key' }}</button>
-                    <button type="button" class="min-h-11 rounded-xl px-3 text-sm font-bold text-emerald-900 underline dark:text-emerald-100" @click="secretReveal = ''">I have saved it</button>
+                  <h4 class="text-sm font-bold text-emerald-900 dark:text-emerald-100">Copy {{ reveal.label }} now</h4>
+                  <p class="mt-1 text-xs text-emerald-800 dark:text-emerald-200">Copy the key, then follow this example. Travigo cannot recover the secret after you leave the dashboard.</p>
+                  <pre class="mt-3 overflow-x-auto rounded-xl bg-slate-950 p-3 text-xs leading-5 text-slate-100"><code>export TRAVIGO_API_KEY='paste-your-key-here'
+curl --fail-with-body -H "Authorization: Bearer $TRAVIGO_API_KEY" "https://api.travigo.app/core/stops/search?name=London"</code></pre>
+                  <code class="mt-3 block break-all rounded-lg bg-white/80 p-3 font-mono text-xs text-slate-900 dark:bg-slate-950/60 dark:text-slate-100">{{ reveal.secret }}</code>
+                  <div class="mt-3 flex flex-wrap items-center gap-3 text-sm font-bold">
+                    <router-link to="/developers/docs" class="text-emerald-900 underline dark:text-emerald-100">Read the API quickstart</router-link>
+                    <button type="button" class="text-emerald-900 underline dark:text-emerald-100" @click="downloadOpenAPI">Download OpenAPI JSON</button>
                   </div>
+                  <div class="mt-3 flex flex-wrap gap-2">
+                    <button type="button" class="ui-button-secondary" @click="copySecret(reveal)"><span class="material-symbols-outlined text-[18px]">content_copy</span>{{ copiedSecretId === reveal.keyId ? 'Copied' : 'Copy key' }}</button>
+                    <button type="button" class="ui-button-secondary" @click="selectTab('usage')">View this app’s usage</button>
+                    <button type="button" class="min-h-11 rounded-xl px-3 text-sm font-bold text-emerald-900 underline dark:text-emerald-100" @click="dismissSecretReveal(reveal.keyId)">I have saved it</button>
+                  </div>
+                  <p v-if="secretErrors[reveal.keyId]" class="mt-2 text-sm font-semibold text-red-700 dark:text-red-300" role="alert">{{ secretErrors[reveal.keyId] }}</p>
                 </div>
               </div>
             </div>
 
-            <div v-if="loadingKeys" class="mt-4 flex items-center gap-2 text-sm font-semibold text-slate-500" role="status">
+            <p v-if="contractDownloadError" class="mt-3 text-sm font-semibold text-red-700 dark:text-red-300" role="alert">{{ contractDownloadError }}</p>
+
+            <div v-if="keyActionErrors[selectedApp.id]" class="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-100" role="alert">
+              {{ keyActionErrors[selectedApp.id] }}
+            </div>
+
+            <div v-if="loadingKeysByApp[selectedApp.id]" class="mt-4 flex items-center gap-2 text-sm font-semibold text-slate-500" role="status">
               <span class="material-symbols-outlined animate-spin">progress_activity</span>Loading keys
+            </div>
+            <div v-else-if="keyListErrors[selectedApp.id]" class="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-100" role="alert">
+              <p class="font-semibold">{{ keyListErrors[selectedApp.id] }}</p>
+              <button type="button" class="mt-2 font-bold underline" @click="loadKeys(selectedApp.id)">Retry loading keys</button>
             </div>
             <div v-else-if="selectedKeys.length === 0" class="mt-4 rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
               No keys have been issued for this app.
@@ -295,10 +312,16 @@
               <h2 class="ui-section-title">API usage</h2>
               <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Requests are grouped by UTC time. New usage can take up to a minute to appear.</p>
             </div>
-            <button type="button" class="ui-button-secondary shrink-0" :disabled="loadingUsage" @click="exportUsage">
-              <span class="material-symbols-outlined text-[19px]">download</span>Export CSV
-            </button>
+              <div class="flex flex-wrap gap-2">
+              <button type="button" class="ui-button-secondary shrink-0" :disabled="loadingUsage" @click="loadUsage">
+                <span class="material-symbols-outlined text-[19px]" :class="{ 'animate-spin': loadingUsage }">refresh</span>{{ loadingUsage ? 'Refreshing...' : 'Refresh usage' }}
+              </button>
+              <button type="button" class="ui-button-secondary shrink-0" :disabled="exportingUsage" @click="exportUsage">
+              <span class="material-symbols-outlined text-[19px]" :class="{ 'animate-spin': exportingUsage }">{{ exportingUsage ? 'progress_activity' : 'download' }}</span>{{ exportingUsage ? 'Exporting...' : 'Export CSV' }}
+              </button>
+            </div>
           </div>
+          <p v-if="usageExportError" class="mt-3 text-sm font-semibold text-red-700 dark:text-red-300" role="alert">{{ usageExportError }}</p>
 
           <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <label class="text-xs font-bold text-slate-600 dark:text-slate-300">Date range
@@ -332,17 +355,20 @@
           <div v-if="loadingUsage" class="mt-5 flex items-center gap-2 text-sm font-semibold text-slate-500" role="status"><span class="material-symbols-outlined animate-spin">progress_activity</span>Loading usage</div>
           <div v-else-if="usageError" class="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-100" role="alert">{{ usageError }}</div>
           <template v-else>
-            <div class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <div class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div class="rounded-xl bg-slate-50 p-4 dark:bg-slate-800/70"><p class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Allowed requests</p><p class="mt-1 text-2xl font-extrabold">{{ number(usage.totals?.admitted) }}</p></div>
               <div class="rounded-xl bg-slate-50 p-4 dark:bg-slate-800/70"><p class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Throttled</p><p class="mt-1 text-2xl font-extrabold">{{ number(usage.totals?.throttled) }}</p></div>
               <div class="rounded-xl bg-slate-50 p-4 dark:bg-slate-800/70"><p class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Quota units</p><p class="mt-1 text-2xl font-extrabold">{{ number(usage.totals?.units) }}</p></div>
               <div class="rounded-xl bg-slate-50 p-4 dark:bg-slate-800/70"><p class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Handler errors</p><p class="mt-1 text-2xl font-extrabold">{{ number(usage.totals?.handler_errors) }}</p></div>
+              <div class="rounded-xl bg-slate-50 p-4 dark:bg-slate-800/70"><p class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Client errors (4xx)</p><p class="mt-1 text-2xl font-extrabold">{{ number(usage.totals?.client_errors) }}</p></div>
+              <div class="rounded-xl bg-slate-50 p-4 dark:bg-slate-800/70"><p class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Server errors (5xx)</p><p class="mt-1 text-2xl font-extrabold">{{ number(usage.totals?.server_errors) }}</p></div>
+              <div class="rounded-xl bg-slate-50 p-4 dark:bg-slate-800/70"><p class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Error rate</p><p class="mt-1 text-2xl font-extrabold">{{ Number(usage.totals?.error_rate_percent || 0).toFixed(2) }}%</p></div>
               <div class="rounded-xl bg-slate-50 p-4 dark:bg-slate-800/70"><p class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Admission failures</p><p class="mt-1 text-2xl font-extrabold">{{ number(usage.totals?.admission_failures) }}</p></div>
             </div>
 
             <div class="mt-5 rounded-xl border border-slate-100 p-3 dark:border-slate-800 sm:p-4">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <h3 class="text-sm font-bold">Requests over time</h3>
+                <h3 class="text-sm font-bold">Requests over time (UTC)</h3>
                 <div class="flex items-center gap-3 text-xs font-semibold text-slate-500 dark:text-slate-400"><span class="inline-flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-sm bg-brand-blue"></span>Allowed</span><span class="inline-flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-sm bg-amber-500"></span>Throttled</span></div>
               </div>
               <div v-if="chartBuckets.length" class="mt-4 flex h-44 min-w-0 items-end gap-1 overflow-x-auto pb-1" role="img" :aria-label="`Usage chart showing ${chartBuckets.length} time buckets`">
@@ -357,7 +383,27 @@
               <p v-else class="mt-5 py-8 text-center text-sm text-slate-500 dark:text-slate-400">No requests have been recorded for these filters.</p>
             </div>
 
+            <div class="mt-5 overflow-x-auto rounded-xl border border-slate-100 dark:border-slate-800">
+              <table class="min-w-full text-left text-xs">
+                <thead class="bg-slate-50 text-slate-500 dark:bg-slate-800/70 dark:text-slate-300">
+                  <tr><th class="px-3 py-2 font-bold">UTC period</th><th class="px-3 py-2 font-bold">Allowed</th><th class="px-3 py-2 font-bold">Throttled</th><th class="px-3 py-2 font-bold">4xx</th><th class="px-3 py-2 font-bold">5xx</th><th class="px-3 py-2 font-bold">Error rate</th><th class="px-3 py-2 font-bold">Status</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                  <tr v-for="bucket in chartBuckets" :key="bucket.time">
+                    <td class="whitespace-nowrap px-3 py-2 font-semibold">{{ formatBucket(bucket.time) }}</td>
+                    <td class="px-3 py-2">{{ number(bucket.admitted) }}</td>
+                    <td class="px-3 py-2">{{ number(bucket.throttled) }}</td>
+                    <td class="px-3 py-2">{{ number(bucket.client_errors) }}</td>
+                    <td class="px-3 py-2">{{ number(bucket.server_errors) }}</td>
+                    <td class="px-3 py-2">{{ Number(bucket.error_rate_percent || 0).toFixed(2) }}%</td>
+                    <td class="px-3 py-2">{{ bucket.provisional ? 'Provisional' : 'Recorded' }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
             <p class="mt-3 text-xs font-medium text-slate-500 dark:text-slate-400">
+              <template v-if="usage.freshness?.provisional_bucket_start && chartBuckets.some(bucket => bucket.provisional)">Current bucket is provisional until {{ formatDate(usage.freshness.provisional_bucket_end) }}. Expected reporting delay: {{ usage.freshness.expected_delay_seconds }} seconds. </template>
               <template v-if="usage.last_recorded_at">Latest recorded activity: {{ formatDate(usage.last_recorded_at) }}.</template>
               <template v-else>No usage records have arrived for this selection yet.</template>
               Usage records are buffered and are not a billing ledger.
@@ -398,6 +444,17 @@ function formatUtcBoundary(date) {
   return date.toISOString().replace('.000Z', 'Z')
 }
 
+function rotatedKeyLabel(label) {
+  const suffix = ' (rotated)'
+  const encoder = new TextEncoder()
+  let prefix = ''
+  for (const character of label || '') {
+    if (encoder.encode(`${prefix}${character}${suffix}`).length > 80) break
+    prefix += character
+  }
+  return `${prefix.trimEnd()}${suffix}`.trim()
+}
+
 export default {
   name: 'DevelopersHome',
   components: { PageHeader },
@@ -405,6 +462,7 @@ export default {
     return {
       auth0: useAuth0(),
       apiRoot: `${API.URL}/core`,
+      contractDownloadError: '',
       account: null,
       apps: [],
       keysByApp: {},
@@ -419,16 +477,22 @@ export default {
       newKeyExpiry: 90,
       showCreateApp: false,
       showIssueKey: false,
-      secretReveal: '',
-      secretCopied: false,
+      secretReveals: [],
+      copiedSecretId: '',
+      secretErrors: {},
       loading: false,
       loadingApps: false,
-      loadingKeys: false,
+      loadingKeysByApp: {},
       loadingUsage: false,
+      exportingUsage: false,
       busy: false,
       pageError: '',
       formError: '',
       usageError: '',
+      usageExportError: '',
+      keyListErrors: {},
+      keyActionErrors: {},
+      usageRequestId: 0,
       notice: '',
       usage: { buckets: [], totals: {} },
       usageDays: 7,
@@ -463,13 +527,16 @@ export default {
     activeKeyCount() {
       return this.selectedKeys.filter(key => key.status === 'active' && !this.isExpired(key.expires_at)).length
     },
+    selectedSecretReveals() {
+      return this.secretReveals.filter(reveal => reveal.appId === this.selectedAppId)
+    },
     usageKeys() {
       return this.apps
         .filter(app => !this.usageAppId || app.id === this.usageAppId)
         .flatMap(app => (this.keysByApp[app.id] || []).map(key => ({ ...key, appName: app.name })))
     },
     chartBuckets() {
-      return (this.usage.buckets || []).slice(-30)
+      return this.usage.buckets || []
     },
     chartMaximum() {
       return Math.max(1, ...this.chartBuckets.map(bucket => Number(bucket.admitted || 0) + Number(bucket.throttled || 0)))
@@ -480,11 +547,31 @@ export default {
       await new Promise(resolve => setTimeout(resolve, 10))
     }
     if (this.authenticated) await this.loadPortal()
+    if (this.$route.query.create === '1' && this.account) this.showCreateApp = true
   },
   beforeUnmount() {
-    this.secretReveal = ''
+    this.secretReveals = []
+    this.usageRequestId += 1
   },
   methods: {
+    async downloadOpenAPI() {
+      this.contractDownloadError = ''
+      try {
+        const response = await fetch(`${this.apiRoot}/openapi.json`)
+        if (!response.ok) throw new Error('The OpenAPI file could not be downloaded.')
+        const blob = await response.blob()
+        const url = URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = 'travigo-openapi.json'
+        document.body.appendChild(link)
+        link.click()
+        link.remove()
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+      } catch {
+        this.contractDownloadError = 'OpenAPI JSON could not be downloaded. Open the API reference to try again.'
+      }
+    },
     async request(method, path, data, options = {}) {
       const token = await getApiAccessToken(this.auth0)
       return axios.request({
@@ -496,7 +583,27 @@ export default {
       })
     },
     errorText(error) {
+      if (error?.response?.status === 429) {
+        const retryAfter = error.response.headers?.['retry-after']
+        return retryAfter ? 'Rate limit reached. Retry after ' + retryAfter + ' seconds.' : 'Rate limit reached. Please wait before retrying.'
+      }
       return error?.response?.data?.title || error?.response?.data?.message || error?.message || 'The request could not be completed.'
+    },
+    async listAllPages(path) {
+      const items = []
+      const seenCursors = new Set()
+      let cursor = ''
+      while (true) {
+        const params = { limit: 100 }
+        if (cursor) params.cursor = cursor
+        const { data } = await this.request('get', path, undefined, { params })
+        items.push(...(data.items || []))
+        const nextCursor = data.next_cursor || ''
+        if (!nextCursor) return items
+        if (seenCursors.has(nextCursor)) throw new Error('The API list did not advance to the next page.')
+        seenCursors.add(nextCursor)
+        cursor = nextCursor
+      }
     },
     async loadPortal() {
       if (!this.authenticated) return
@@ -521,18 +628,24 @@ export default {
     async loadApps() {
       this.loadingApps = true
       try {
-        const { data } = await this.request('get', '/apps', undefined, { params: { limit: 100 } })
-        this.apps = data.items || []
+        this.apps = await this.listAllPages('/apps')
         if (!this.apps.some(app => app.id === this.selectedAppId)) this.selectedAppId = this.apps[0]?.id || ''
         const keyResults = await Promise.all(this.apps.map(async app => {
           try {
-            const response = await this.request('get', `/apps/${encodeURIComponent(app.id)}/keys`, undefined, { params: { limit: 100 } })
-            return [app.id, response.data.items || []]
-          } catch {
-            return [app.id, []]
+            const items = await this.listAllPages(`/apps/${encodeURIComponent(app.id)}/keys`)
+            return { appId: app.id, items }
+          } catch (error) {
+            return { appId: app.id, error: this.errorText(error) }
           }
         }))
-        this.keysByApp = Object.fromEntries(keyResults)
+        const nextKeys = { ...this.keysByApp }
+        const keyListErrors = {}
+        for (const result of keyResults) {
+          if (result.error) keyListErrors[result.appId] = result.error
+          else nextKeys[result.appId] = result.items
+        }
+        this.keysByApp = nextKeys
+        this.keyListErrors = keyListErrors
         this.syncAppDraft()
         if (this.activeTab === 'usage') await this.loadUsage()
       } catch (error) {
@@ -548,6 +661,7 @@ export default {
       try {
         await this.request('post', '/account', {})
         await this.loadPortal()
+        if (this.$route.query.create === '1') this.showCreateApp = true
         this.notice = 'Your developer account is ready.'
       } catch (error) {
         this.pageError = this.errorText(error)
@@ -556,7 +670,7 @@ export default {
       }
     },
     async signIn() {
-      await this.auth0.loginWithRedirect({ appState: { target: '/developers' } })
+      await this.auth0.loginWithRedirect({ appState: { target: '/developers?create=1' } })
     },
     selectTab(tab) {
       this.activeTab = tab
@@ -564,8 +678,8 @@ export default {
       if (tab === 'usage') this.loadUsage()
     },
     openApp(app) {
+      if (this.selectedAppId === app.id) return
       this.selectedAppId = app.id
-      this.secretReveal = ''
       this.formError = ''
       this.showIssueKey = false
       this.syncAppDraft()
@@ -590,7 +704,8 @@ export default {
         this.selectedAppId = data.id
         this.cancelCreateApp()
         await this.loadApps()
-        this.notice = 'App created. Issue a key when you are ready to connect.'
+        this.showIssueKey = true
+        this.notice = 'App created. Issue a key to connect your app.'
       } catch (error) {
         this.formError = this.errorText(error)
       } finally {
@@ -625,82 +740,131 @@ export default {
       }
     },
     async issueKey() {
+      const appId = this.selectedApp?.id
+      if (!appId) return
+      const label = this.newKeyLabel
+      const scopes = [...this.newKeyScopes]
+      const expiresInDays = this.newKeyExpiry
       this.busy = true
       this.formError = ''
-      this.secretReveal = ''
       try {
-        const { data } = await this.request('post', `/apps/${encodeURIComponent(this.selectedApp.id)}/keys`, {
-          label: this.newKeyLabel,
-          scopes: this.newKeyScopes,
-          expires_in_days: this.newKeyExpiry
+        const { data } = await this.request('post', `/apps/${encodeURIComponent(appId)}/keys`, {
+          label,
+          scopes,
+          expires_in_days: expiresInDays
         })
-        this.secretReveal = data.secret
-        this.secretCopied = false
-        this.newKeyLabel = ''
-        this.showIssueKey = false
-        await this.loadKeys(this.selectedApp.id)
-        this.notice = ''
+        this.secretReveals = [...this.secretReveals, { appId, keyId: data.key.id, label: data.key.label, secret: data.secret }]
+        if (this.selectedAppId === appId) {
+          this.newKeyLabel = ''
+          this.showIssueKey = false
+          this.notice = ''
+        }
+        await this.loadKeys(appId)
+        this.usageAppId = appId
+        this.usageKeyId = data.key.id
+        this.clearKeyActionError(appId)
       } catch (error) {
-        this.formError = this.errorText(error)
+        this.setKeyActionError(appId, error)
       } finally {
         this.busy = false
       }
     },
     async rotateKey(key) {
+      const appId = this.selectedApp?.id
+      if (!appId) return
+      const appScopes = this.selectedApp.scopes || []
+      const scopes = (key.scopes || []).filter(scope => appScopes.includes(scope))
+      if (scopes.length === 0) {
+        this.setKeyActionError(appId, 'This app no longer grants any of this key’s scopes. Update the app scopes before rotating the key.')
+        return
+      }
       if (!window.confirm(`Rotate ${key.label}? The old key will keep working for up to 24 hours.`)) return
+      const label = rotatedKeyLabel(key.label)
       this.busy = true
-      this.formError = ''
-      this.secretReveal = ''
       try {
-        const { data } = await this.request('post', `/apps/${encodeURIComponent(this.selectedApp.id)}/keys/${encodeURIComponent(key.id)}/rotate`, {})
-        this.secretReveal = data.secret
-        this.secretCopied = false
-        await this.loadKeys(this.selectedApp.id)
-        this.notice = `Key rotated. The previous key remains valid until ${this.formatDate(data.old_key_expires_at)}.`
+        const { data } = await this.request('post', `/apps/${encodeURIComponent(appId)}/keys/${encodeURIComponent(key.id)}/rotate`, { label, scopes })
+        this.secretReveals = [...this.secretReveals, { appId, keyId: data.key.id, label: data.key.label, secret: data.secret }]
+        await this.loadKeys(appId)
+        if (this.selectedAppId === appId) this.notice = `Key rotated. The previous key remains valid until ${this.formatDate(data.old_key_expires_at)}.`
+        this.clearKeyActionError(appId)
       } catch (error) {
-        this.formError = this.errorText(error)
+        this.setKeyActionError(appId, error)
       } finally {
         this.busy = false
       }
     },
     async revokeKey(key) {
       if (!window.confirm(`Revoke ${key.label}? This takes effect on its next API request.`)) return
+      const appId = this.selectedApp?.id
+      if (!appId) return
       this.busy = true
-      this.formError = ''
       try {
-        await this.request('delete', `/apps/${encodeURIComponent(this.selectedApp.id)}/keys/${encodeURIComponent(key.id)}`)
-        await this.loadKeys(this.selectedApp.id)
-        this.notice = 'Key revoked.'
+        await this.request('delete', `/apps/${encodeURIComponent(appId)}/keys/${encodeURIComponent(key.id)}`)
+        await this.loadKeys(appId)
+        if (this.selectedAppId === appId) this.notice = 'Key revoked.'
+        this.clearKeyActionError(appId)
       } catch (error) {
-        this.formError = this.errorText(error)
+        this.setKeyActionError(appId, error)
       } finally {
         this.busy = false
       }
     },
     async loadKeys(appId) {
-      this.loadingKeys = true
+      this.loadingKeysByApp = { ...this.loadingKeysByApp, [appId]: true }
       try {
-        const { data } = await this.request('get', `/apps/${encodeURIComponent(appId)}/keys`, undefined, { params: { limit: 100 } })
-        this.keysByApp = { ...this.keysByApp, [appId]: data.items || [] }
+        const items = await this.listAllPages(`/apps/${encodeURIComponent(appId)}/keys`)
+        this.keysByApp = { ...this.keysByApp, [appId]: items }
+        this.clearKeyListError(appId)
       } catch (error) {
-        this.formError = this.errorText(error)
+        this.keyListErrors = { ...this.keyListErrors, [appId]: this.errorText(error) }
       } finally {
-        this.loadingKeys = false
+        const loadingKeysByApp = { ...this.loadingKeysByApp }
+        delete loadingKeysByApp[appId]
+        this.loadingKeysByApp = loadingKeysByApp
       }
     },
-    async copySecret() {
+    setKeyActionError(appId, error) {
+      this.keyActionErrors = { ...this.keyActionErrors, [appId]: typeof error === 'string' ? error : this.errorText(error) }
+    },
+    clearKeyActionError(appId) {
+      const keyActionErrors = { ...this.keyActionErrors }
+      delete keyActionErrors[appId]
+      this.keyActionErrors = keyActionErrors
+    },
+    clearKeyListError(appId) {
+      const keyListErrors = { ...this.keyListErrors }
+      delete keyListErrors[appId]
+      this.keyListErrors = keyListErrors
+    },
+    dismissSecretReveal(keyId) {
+      this.secretReveals = this.secretReveals.filter(reveal => reveal.keyId !== keyId)
+      if (this.copiedSecretId === keyId) this.copiedSecretId = ''
+      const secretErrors = { ...this.secretErrors }
+      delete secretErrors[keyId]
+      this.secretErrors = secretErrors
+    },
+    async copySecret(reveal) {
       try {
-        await navigator.clipboard.writeText(this.secretReveal)
-        this.secretCopied = true
+        await navigator.clipboard.writeText(reveal.secret)
+        this.copiedSecretId = reveal.keyId
+        const secretErrors = { ...this.secretErrors }
+        delete secretErrors[reveal.keyId]
+        this.secretErrors = secretErrors
       } catch {
-        this.formError = 'Clipboard access is unavailable. Select and copy the key manually.'
+        this.secretErrors = { ...this.secretErrors, [reveal.keyId]: 'Clipboard access is unavailable. Select and copy the key manually.' }
       }
     },
     usageQuery() {
       const to = new Date()
       to.setUTCMinutes(0, 0, 0)
+      to.setUTCHours(to.getUTCHours() + 1, 0, 0, 0)
       const from = new Date(to)
-      from.setUTCHours(from.getUTCHours() - this.usageDays * 24)
+      if (this.usageResolution === 'day') {
+        from.setUTCHours(0, 0, 0, 0)
+        from.setUTCDate(from.getUTCDate() - (this.usageDays - 1))
+      } else {
+        from.setUTCHours(from.getUTCHours() - this.usageDays * 24)
+      }
       const params = { from: formatUtcBoundary(from), to: formatUtcBoundary(to), resolution: this.usageResolution }
       if (this.usageAppId) params.app_id = this.usageAppId
       if (this.usageKeyId) params.key_id = this.usageKeyId
@@ -708,23 +872,27 @@ export default {
       return params
     },
     async loadUsage() {
+      const requestId = ++this.usageRequestId
+      const params = this.usageQuery()
       this.loadingUsage = true
       this.usageError = ''
       try {
-        const { data } = await this.request('get', '/usage', undefined, { params: this.usageQuery() })
+        const { data } = await this.request('get', '/usage', undefined, { params })
+        if (requestId !== this.usageRequestId) return
         this.usage = data
       } catch (error) {
-        this.usageError = this.errorText(error)
+        if (requestId === this.usageRequestId) this.usageError = this.errorText(error)
       } finally {
-        this.loadingUsage = false
+        if (requestId === this.usageRequestId) this.loadingUsage = false
       }
     },
     async exportUsage() {
-      this.loadingUsage = true
-      this.usageError = ''
+      const params = { ...this.usageQuery(), format: 'csv' }
+      this.exportingUsage = true
+      this.usageExportError = ''
       try {
         const { data } = await this.request('get', '/usage', undefined, {
-          params: { ...this.usageQuery(), format: 'csv' },
+          params,
           responseType: 'blob'
         })
         const url = URL.createObjectURL(new Blob([data], { type: 'text/csv' }))
@@ -736,9 +904,9 @@ export default {
         link.remove()
         window.setTimeout(() => URL.revokeObjectURL(url), 1000)
       } catch (error) {
-        this.usageError = this.errorText(error)
+        this.usageExportError = this.errorText(error)
       } finally {
-        this.loadingUsage = false
+        this.exportingUsage = false
       }
     },
     scopeLabel(id) {
@@ -762,13 +930,13 @@ export default {
     },
     formatBucket(value) {
       return new Date(value).toLocaleString(undefined, this.usageResolution === 'hour'
-        ? { month: 'short', day: 'numeric', hour: 'numeric' }
-        : { month: 'short', day: 'numeric', year: 'numeric' })
+        ? { timeZone: 'UTC', month: 'short', day: 'numeric', hour: 'numeric' }
+        : { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' })
     },
     shortBucket(value) {
       return new Date(value).toLocaleString(undefined, this.usageResolution === 'hour'
-        ? { day: 'numeric', hour: 'numeric' }
-        : { month: 'numeric', day: 'numeric' })
+        ? { timeZone: 'UTC', day: 'numeric', hour: 'numeric' }
+        : { timeZone: 'UTC', month: 'numeric', day: 'numeric' })
     },
     barHeight(value) {
       const count = Number(value || 0)

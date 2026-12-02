@@ -10,6 +10,7 @@
   "dependencies": {
     "@auth0/auth0-vue": "^2.12.0",
     "@fontsource/material-symbols-outlined": "^5.3.9",
+    "@scalar/api-reference": "1.86.1",
     "@tailwindcss/postcss": "^4.3.3",
     "@twilio/conversations": "^3.0.1",
     "@vuepic/vue-datepicker": "^14.0.0",

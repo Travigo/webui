@@ -11,6 +11,7 @@ import { registerSW } from 'virtual:pwa-register'
 import VueMapboxTs from "vue-mapbox-ts"
 import { createAuth0 } from '@auth0/auth0-vue'
 import { AUTH0_AUDIENCE, getApiAccessTokenClaims, hasAuth0Permission } from './auth'
+import { installBrowserTransport } from './browserTransport'
 
 const app = createApp(App)
 const auth0 = createAuth0({
@@ -22,6 +23,7 @@ const auth0 = createAuth0({
   },
   cacheLocation: 'localstorage'
 })
+installBrowserTransport()
 
 const router = createRouter({
   history: createWebHistory(),

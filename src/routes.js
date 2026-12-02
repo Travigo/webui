@@ -205,5 +205,12 @@ export const routes = [
     meta: { title: 'Developer API' },
     component: () => import('./views/Developers/Home.vue')
   },
+  {
+    name: 'developer-api-reference',
+    path: '/developers/docs',
+    alias: '/developers/reference',
+    meta: { title: 'Developer API reference' },
+    component: () => import('./views/Developers/ApiReference.vue')
+  },
   { path: '/:path(.*)', component: NotFound },
 ]

@@ -486,6 +486,7 @@ import TabBar from '@/components/TabBar.vue'
 import ServiceAlertList from '@/components/ServiceAlertList.vue'
 import axios from "axios"
 import API from "@/API"
+import { getMatchingServiceAlerts } from '@/serviceAlerts'
 import Pretty from "@/pretty"
 import { DateTime } from 'luxon'
 import Utils from '@/utils'
@@ -1211,12 +1212,11 @@ export default {
       }
 
       const key = this.journeyResourceKey
-      axios
-        .get(`${API.URL}/core/service_alerts/matching/${stopIdentifiers.join(',')}`, { params: { view: 'web' } })
-        .then(response => {
+      getMatchingServiceAlerts(stopIdentifiers)
+        .then(alerts => {
           if (key !== this.journeyResourceKey) return
           const closedStops = new Set(
-            (response.data || [])
+            alerts
               .filter(alert => alert.AlertType === 'StopClosed')
               .flatMap(alert => alert.MatchedIdentifiers || [])
           )
@@ -1481,11 +1481,10 @@ export default {
         }).format(new Date())
 
       let dayinstanceof = 'DAYINSTANCEOF:' + journeyRunDate + ':' + this.$route.params.id
-      axios
-        .get(`${API.URL}/core/service_alerts/matching/${this.$route.params.id},${dayinstanceof}`, { params: { view: 'web' } })
-        .then(response => {
+      getMatchingServiceAlerts([this.$route.params.id, dayinstanceof])
+        .then(alerts => {
           if (key !== this.journeyResourceKey) return
-          this.serviceAlerts = response.data
+          this.serviceAlerts = alerts
         })
         .catch(error => {
           console.log(error)

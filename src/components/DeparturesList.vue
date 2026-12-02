@@ -189,6 +189,7 @@ import JourneyAlertIndicator from '@/components/JourneyAlertIndicator.vue'
 import Notice from '@/components/Notice.vue'
 import axios from 'axios'
 import API from '@/API'
+import { getMatchingServiceAlerts } from '@/serviceAlerts'
 import Pretty from '@/pretty'
 import { DateTime } from 'luxon'
 
@@ -395,12 +396,7 @@ export default {
       this.journeyAlertsRequestKey = requestKey
 
       try {
-        const response = await axios.get(
-          // The API route matches Travigo identifiers as supplied; encoding the
-          // colons leaves the identifier as a literal "%3A" to the matcher.
-          `${API.URL}/core/service_alerts/matching/${journeyIdentifiers.join(',')}`,
-          { params: { view: 'web' } }
-        )
+        const alerts = await getMatchingServiceAlerts(journeyIdentifiers)
 
         if (this.journeyAlertsRequestKey !== requestKey) {
           return
@@ -408,7 +404,7 @@ export default {
 
         const alertsByIdentifier = {}
 
-        for (const alert of response.data || []) {
+        for (const alert of alerts) {
           for (const identifier of alert.MatchedIdentifiers || []) {
             if (identifier) {
               alertsByIdentifier[identifier] = [
