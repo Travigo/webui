@@ -124,7 +124,7 @@
           :osm-stop="osmStop"
           :loading="loadingOSMStop"
           :error="osmStopError"
-          @retry="getOSMStop(true)"
+          @retry="getOSMStop()"
         />
       </template>
     </StopDeparturesTable>
@@ -894,8 +894,8 @@ export default {
         if (id === this.$route.params.id) this.loadingStopDetails = false
       }
     },
-    async getOSMStop(forceRefresh = false) {
-      if (!this.isTrainStation || this.loadingOSMStop || (this.osmStop !== null && !forceRefresh)) {
+    async getOSMStop() {
+      if (!this.isTrainStation || this.loadingOSMStop || this.osmStop !== null) {
         return
       }
 
@@ -910,7 +910,7 @@ export default {
           key: cacheKeys.stopOSM(id),
           maxAgeMs: CACHE_MAX_AGE.entity,
           request: () => axios.get(`${API.URL}/core/stops/${encodeURIComponent(id)}/osm`, {
-            params: { view: 'map', ...(forceRefresh ? { force_refresh: true } : {}) }
+            params: { view: 'map' }
           }),
           onCached: record => {
             if (id !== this.$route.params.id) return

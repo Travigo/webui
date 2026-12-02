@@ -2,15 +2,23 @@
   <div class="relative" @click.stop>
     <IconButton
       ref="actionsButton"
-      :icon="saved ? 'bookmark_added' : 'more_horiz'"
+      icon="more_horiz"
       :aria-label="saved ? `${entityType} actions, saved` : `${entityType} actions`"
       :aria-expanded="menuOpen"
       :label="saved ? `${entityType} actions, saved` : `${entityType} actions`"
       :shape="shape"
       :icon-size="24"
-      :style="saved ? { color: 'var(--brand-blue)' } : undefined"
+      class="relative"
       @click="toggleMenu"
-    />
+    >
+      <span
+        v-if="saved"
+        class="absolute -right-0.5 -top-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-brand-blue text-white shadow-sm dark:border-slate-900"
+        aria-hidden="true"
+      >
+        <span class="material-symbols-outlined" style="font-size: 12px; line-height: 1">bookmark_added</span>
+      </span>
+    </IconButton>
 
     <Transition name="entity-action-menu">
       <div
