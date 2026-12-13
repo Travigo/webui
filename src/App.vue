@@ -195,12 +195,10 @@ export default {
       <div class="flex items-start justify-between gap-3 sm:gap-4" :class="{ 'map-header-chrome': $route.name === 'map' }">
         <div>
           <router-link :to="{ path: '/' }" class="inline-flex items-center gap-1.5 sm:gap-2.5">
-            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-white p-0.5 shadow-sm shadow-slate-300/50 sm:h-11 sm:w-11 sm:rounded-2xl dark:border-slate-700 dark:bg-slate-900 dark:shadow-black/20" aria-hidden="true">
-              <img src="/travigo-logo-carriage.svg" class="h-full w-full" alt="" />
-            </span>
+            <img src="/travigo-logo.svg" class="size-9 shrink-0 sm:size-11" alt="" />
             <span class="inline-flex items-baseline gap-1.5 sm:gap-2">
-              <span class="text-[clamp(1.5rem,3vw,3rem)] font-semibold leading-[1.15] tracking-normal">
-                <span class="bg-linear-to-r from-brand-pink-light to-brand-pink-dark bg-clip-text text-transparent">Travi</span><span class="bg-linear-to-r from-brand-blue-light to-brand-blue-dark bg-clip-text text-transparent">go</span>
+              <span class="text-[clamp(1.5rem,3vw,3rem)] font-bold leading-[1.15] tracking-tight text-(--ui-text)">
+                Travi<span class="text-(--brand-blue)">go</span>
               </span>
               <span
                 v-if="this.isDev"

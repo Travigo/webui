@@ -31,7 +31,7 @@
       </p>
     </section>
 
-    <section class="ui-panel overflow-hidden p-0" aria-label="Interactive API reference">
+    <section class="ui-panel min-w-0 p-0" aria-label="Interactive API reference">
       <div v-if="loadError" class="p-5 text-sm font-semibold text-red-700 dark:text-red-300" role="alert">{{ loadError }}</div>
       <div id="developer-api-reference" class="min-h-[70vh]" />
     </section>
@@ -41,6 +41,7 @@
 <script>
 import PageHeader from '@/components/PageHeader.vue'
 import API from '@/API'
+import '@scalar/api-reference/style.css'
 import { createApiReference } from '@scalar/api-reference'
 
 let referenceApp
