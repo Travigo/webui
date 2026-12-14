@@ -187,7 +187,7 @@
       </div>
     </section>
 
-    <details class="ui-panel group px-4 sm:px-5" @toggle="toggleStats">
+    <details class="ui-panel group px-4 sm:px-5" :open="statsOpen" @toggle="toggleStats">
       <summary class="flex min-h-14 cursor-pointer list-none items-center justify-between gap-2">
         <span class="ui-section-title">Network summary</span>
         <span class="material-symbols-outlined text-xl group-open:rotate-180" aria-hidden="true">expand_more</span>
@@ -311,6 +311,7 @@ import {
 } from '@/offline/resourceCache'
 
 const stopPanelStorageKey = 'travigo_home_stops_tab'
+const statsOpenStorageKey = 'travigo_home_network_summary_open'
 const COMMUTE_UPCOMING_WINDOW_MS = 2 * 60 * 60 * 1000
 const COMMUTE_PLAN_LOOKBACK_MS = 4 * 60 * 60 * 1000
 const URGENT_COMMUTE_ALERT_TYPES = new Set([
@@ -339,6 +340,7 @@ export default {
   data () {
     return {
       stats: undefined,
+      statsOpen: localStorage.getItem(statsOpenStorageKey) === 'true',
       statsLoading: true,
       statsError: '',
       statsGeneratedAt: '',
@@ -1467,11 +1469,13 @@ export default {
       return earthRadiusMetres * c
     },
     toggleStats(event) {
+      this.statsOpen = event.target.open
       clearInterval(this.refreshTimer)
-      if (event.target.open) {
+      if (this.statsOpen) {
         this.getStats()
         this.refreshTimer = setInterval(this.getStats, 250000)
       }
+      localStorage.setItem(statsOpenStorageKey, String(this.statsOpen))
     },
     getStats() {
       this.statsLoading = this.stats === undefined

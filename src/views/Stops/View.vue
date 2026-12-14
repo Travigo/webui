@@ -372,6 +372,7 @@ import { isConnected } from '@/offline/connectivity'
 import { cacheAgeLabel, CACHE_MAX_AGE, CACHE_REVALIDATE_AFTER, cacheKeys, loadCachedResource } from '@/offline/resourceCache'
 
 const CACHED_BOARD_WARNING_AGE = 6 * 60 * 60 * 1000
+const detailsOpenStorageKey = 'travigo_stop_details_open'
 
 const AMENITY_SECTIONS = {
   FoodDrink: {
@@ -444,7 +445,7 @@ export default {
         departures: null
       },
       currentTime: Date.now(),
-      detailsOpen: false,
+      detailsOpen: localStorage.getItem(detailsOpenStorageKey) === 'true',
       amenityModalOpen: false,
       selectedAmenityKey: null,
 
@@ -556,6 +557,9 @@ export default {
     }
   },
   watch: {
+    detailsOpen(open) {
+      localStorage.setItem(detailsOpenStorageKey, String(open))
+    },
     '$route.path'(path, previous) {
       if (path !== previous) {
         sessionStorage.removeItem(`stop:${previous}`)
@@ -566,7 +570,6 @@ export default {
     '$route.params.id'(id, previous) {
       if (id === previous) return
       this.boardAbort?.abort(); this.boardRequestId++
-      this.detailsOpen = false
       this.stop = null; this.loadingStop = true
       this.departures = null; this.arrivals = null
       this.displayedTimes = { departures: '', arrivals: '' }
