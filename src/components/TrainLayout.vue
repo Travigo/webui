@@ -1,67 +1,62 @@
 <template>
-  <section v-if="normalisedCarriages.length > 0" class="mt-2 space-y-2">
-    <div class="flex items-center justify-between gap-3">
-      <div class="min-w-0">
-        <p class="text-sm font-bold text-slate-950 dark:text-slate-100">Train formation</p>
-        <p class="mt-0.5 text-xs font-semibold text-slate-500 dark:text-slate-400">{{ formationSummary }}</p>
+  <section v-if="normalisedCarriages.length" class="mt-2 min-w-0 space-y-4" aria-label="Train formation">
+    <div>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h3 class="text-base font-bold text-(--ui-text)">{{ formationSummary }}</h3>
+        <span v-if="layoutStatus" class="rounded-full px-2 py-1 text-xs font-semibold" :class="layoutStatus.classes">
+          {{ layoutStatus.label }} overall
+        </span>
       </div>
-      <span
-        v-if="layoutStatus"
-        class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold"
-        :class="layoutStatus.classes"
-      >
-        {{ layoutStatus.label }}
-      </span>
+      <p v-if="formationDetails" class="mt-0.5 text-sm text-(--ui-muted)">{{ formationDetails }}</p>
     </div>
 
-    <div v-if="formationDetails.length > 0" class="flex flex-wrap gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300">
-      <span v-for="detail in formationDetails" :key="detail" class="rounded-lg bg-slate-100 px-2 py-1 dark:bg-slate-800">{{ detail }}</span>
-    </div>
-
-    <div class="-mx-1 overflow-x-auto px-1">
-      <div class="min-w-max">
-        <ol class="flex items-end gap-2">
-          <li
-            v-for="unit in normalisedUnits"
-            v-bind:key="unit.key"
-            class="shrink-0"
-          >
-            <p v-if="normalisedUnits.length > 1" class="mb-1 text-center text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ unit.label }}</p>
-            <ol class="flex items-stretch gap-1 rounded-xl border border-slate-200 bg-slate-50/70 p-1 dark:border-slate-700 dark:bg-slate-800/40">
-              <li v-for="carriage in unit.carriages" v-bind:key="carriage.key" class="shrink-0" :class="carriageShellClasses(carriage)">
-                <button
-                  type="button"
-                  class="relative flex w-full flex-col overflow-hidden border text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus:ring-4 focus:ring-blue-100 dark:focus:ring-brand-blue/20"
-                  :class="[carriageShapeClasses(carriage), carriage.occupancyClasses, carriageButtonSizeClasses(carriage)]"
-                  :title="carriageTitle(carriage)"
-                  :aria-label="`Open details for ${carriage.locationLabel}`"
-                  @click="openCarriageModal(carriage)"
-                >
-                  <div v-if="carriage.isPowerCar" class="flex min-h-[2rem] flex-col items-center justify-center gap-0.5 text-center">
-                    <span class="material-symbols-outlined text-[18px] leading-none text-slate-700 dark:text-slate-100">electric_bolt</span>
-                    <p class="text-[9px] font-black uppercase leading-none text-slate-600 dark:text-slate-200">Power Car</p>
-                  </div>
-                  <template v-else>
-                    <div class="min-w-0">
-                      <p class="truncate text-[11px] font-bold text-slate-950 dark:text-slate-100">{{ carriage.label }}</p>
-                      <p v-if="carriage.hasOccupancy" class="mt-0.5 truncate text-[10px] font-bold" :class="carriage.occupancyTextClass">{{ carriage.occupancyLabel }}</p>
-                      <span v-if="carriage.id" class="sr-only">{{ carriage.id }}</span>
-                    </div>
-
-                    <div v-if="carriage.features.length > 0" class="mt-1.5 flex min-h-5 flex-wrap items-center gap-1">
-                      <span v-for="feature in carriage.features" v-bind:key="feature.key" class="inline-flex h-5 w-5 items-center justify-center rounded-md bg-white/80 text-slate-700 shadow-sm dark:bg-slate-950/80 dark:text-slate-200" :title="feature.label">
-                        <span v-if="feature.text" class="text-[9px] font-black leading-none">{{ feature.text }}</span>
-                        <span v-else class="material-symbols-outlined text-[14px] leading-none">{{ feature.icon }}</span>
-                      </span>
-                    </div>
-                  </template>
-                </button>
-              </li>
-            </ol>
+    <section v-for="unit in normalisedUnits" :key="unit.key" class="min-w-0">
+      <h4 v-if="unit.label" class="mb-1 flex flex-wrap items-baseline gap-x-2 text-sm">
+        <span class="font-semibold tabular-nums text-(--ui-text)">{{ unit.label }}</span>
+        <span class="text-(--ui-muted)">{{ unit.model }}</span>
+      </h4>
+      <div class="-mx-1 overflow-x-auto p-1">
+        <ol class="flex min-w-max items-stretch gap-1" :aria-label="unit.label || 'Coaches'">
+          <li v-for="carriage in unit.carriages" :key="carriage.key" class="relative flex shrink-0">
+            <span v-if="!carriage.startsTrain" class="absolute top-1/2 -left-1 h-2 w-1 -translate-y-1/2 bg-slate-300 dark:bg-slate-600" aria-hidden="true"></span>
+            <button
+              type="button"
+              class="flex min-h-16 w-[4.25rem] flex-col items-center gap-1 border px-1 py-2 sm:w-20 text-center transition hover:border-brand-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
+              :class="[carriageShapeClasses(carriage), carriage.occupancyClasses, carriage.isPowerCar || !unit.hasExtras ? 'justify-center' : 'justify-start']"
+              :title="carriageTitle(carriage)"
+              :aria-label="carriageTitle(carriage)"
+              aria-haspopup="dialog"
+              @click="openCarriageModal(carriage)"
+            >
+              <template v-if="carriage.isPowerCar">
+                <span class="material-symbols-outlined text-xl text-(--ui-muted)" aria-hidden="true">electric_bolt</span>
+                <span class="text-xs font-semibold text-(--ui-text)">Power car</span>
+              </template>
+              <template v-else>
+                <span
+                  class="max-w-full font-bold tabular-nums text-(--ui-text) wrap-anywhere"
+                  :class="carriage.shortLabel.length > 3 ? 'text-sm leading-tight' : 'text-xl leading-6'"
+                >{{ carriage.shortLabel }}</span>
+                <span v-if="carriage.hasOccupancy" class="text-xs leading-4 font-semibold tracking-tight" :class="carriage.occupancyTextClass">{{ carriage.occupancyLabel }}</span>
+                <span v-if="carriage.features.length" class="flex flex-wrap items-center justify-center gap-1 text-(--ui-text)">
+                  <span v-for="feature in carriage.features" :key="feature.key" class="inline-flex items-center" :title="feature.label">
+                    <span v-if="feature.text" class="text-xs font-bold">{{ feature.text }}</span>
+                    <span v-else class="material-symbols-outlined text-[16px] leading-none">{{ feature.icon }}</span>
+                  </span>
+                </span>
+              </template>
+            </button>
           </li>
         </ol>
       </div>
-    </div>
+      <div v-if="unit.toilets.length" class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-(--ui-muted)">
+        <span v-for="facility in unit.toilets" :key="facility.key" class="inline-flex min-w-0 items-center gap-1 wrap-anywhere">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">{{ facility.icon }}</span>
+          {{ facility.label }} · {{ facility.coaches.length === 1 ? 'Coach' : 'Coaches' }}
+          <strong class="font-semibold text-(--ui-text)">{{ facility.coaches.join(', ') }}</strong>
+        </span>
+      </div>
+    </section>
   </section>
 
   <Modal
@@ -74,70 +69,35 @@
     <div v-if="selectedCarriage" class="space-y-4">
       <section
         v-if="selectedCarriage.hasOccupancy"
-        class="rounded-xl p-3"
+        class="flex items-center justify-between rounded-xl px-3 py-2"
         :class="selectedCarriage.occupancyClasses"
       >
-        <p class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Occupancy</p>
-        <p class="mt-1 text-base font-bold" :class="selectedCarriage.occupancyTextClass">{{ selectedCarriage.occupancyLabel }}</p>
+        <p class="text-sm text-(--ui-text)">Occupancy</p>
+        <p class="text-sm font-bold" :class="selectedCarriage.occupancyTextClass">{{ selectedCarriage.occupancyLabel }}</p>
       </section>
 
-      <section v-if="selectedCarriage.features.length > 0" class="space-y-2">
-        <h3 class="text-sm font-bold text-slate-950 dark:text-slate-100">Facilities</h3>
-        <div class="grid gap-2 sm:grid-cols-2">
-          <article
-            v-for="feature in selectedCarriage.features"
-            v-bind:key="feature.key"
-            class="flex items-center gap-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/70"
-          >
-            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-blue/10 text-brand-blue dark:bg-brand-blue/100/10 dark:text-brand-blue-light">
-              <span v-if="feature.text" class="text-xs font-black leading-none">{{ feature.text }}</span>
-              <span v-else class="material-symbols-outlined text-[20px]">{{ feature.icon }}</span>
+      <section v-if="selectedFacilities.length" class="space-y-2">
+        <h3 class="text-sm font-bold text-(--ui-text)">Facilities</h3>
+        <ul class="flex flex-wrap gap-x-4 gap-y-2">
+          <li v-for="feature in selectedFacilities" :key="feature.key" class="flex items-center gap-1.5 text-sm">
+            <span class="inline-flex items-center text-brand-blue dark:text-brand-blue-light" aria-hidden="true">
+              <span v-if="feature.text" class="text-xs font-bold">{{ feature.text }}</span>
+              <span v-else class="material-symbols-outlined text-[18px]">{{ feature.icon }}</span>
             </span>
-            <span class="text-sm font-bold text-slate-800 dark:text-slate-100">{{ feature.label }}</span>
-          </article>
-        </div>
+            {{ feature.label }}
+          </li>
+        </ul>
       </section>
 
-      <section v-if="selectedTrainDetails.length > 0" class="space-y-2">
-        <h3 class="text-sm font-bold text-slate-950 dark:text-slate-100">Train</h3>
-        <dl class="grid gap-2 text-sm sm:grid-cols-2">
-          <div
-            v-for="detail in selectedTrainDetails"
-            v-bind:key="detail.label"
-            class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/70"
-          >
-            <dt class="text-xs font-semibold text-slate-500 dark:text-slate-400">{{ detail.label }}</dt>
-            <dd class="mt-1 break-words font-bold text-slate-950 dark:text-slate-100">{{ detail.value }}</dd>
+      <section v-for="group in detailGroups" :key="group.title">
+        <h3 class="text-sm font-bold text-(--ui-text)">{{ group.title }}</h3>
+        <dl class="mt-1 divide-y divide-(--ui-divider) text-sm">
+          <div v-for="detail in group.items" :key="detail.label" class="flex justify-between gap-3 py-2">
+            <dt class="shrink-0 text-(--ui-muted)">{{ detail.label }}</dt>
+            <dd class="text-right font-semibold text-(--ui-text) wrap-anywhere">{{ detail.value }}</dd>
           </div>
         </dl>
       </section>
-
-      <section v-if="selectedCarriageToilets.length > 0" class="space-y-2">
-        <h3 class="text-sm font-bold text-slate-950 dark:text-slate-100">Toilets</h3>
-        <div class="space-y-2">
-          <article
-            v-for="(toilet, index) in selectedCarriageToilets"
-            v-bind:key="index"
-            class="rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-800/70"
-          >
-            <p class="font-bold text-slate-800 dark:text-slate-100">{{ toilet.Type || 'Toilet available' }}</p>
-            <p v-if="toilet.Accessible || toilet.Type === 'Accessible'" class="mt-1 text-xs font-semibold text-brand-blue dark:text-brand-blue-light">
-              Accessible toilet
-            </p>
-          </article>
-        </div>
-      </section>
-
-      <dl v-if="selectedCarriageDetails.length > 0" class="grid gap-2 text-sm sm:grid-cols-2">
-        <div
-          v-for="detail in selectedCarriageDetails"
-          v-bind:key="detail.label"
-          class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/70"
-        >
-          <dt class="text-xs font-semibold text-slate-500 dark:text-slate-400">{{ detail.label }}</dt>
-          <dd class="mt-1 break-words font-bold text-slate-950 dark:text-slate-100">{{ detail.value }}</dd>
-        </div>
-      </dl>
     </div>
   </Modal>
 </template>
@@ -212,6 +172,7 @@ export default {
           const isPowerCar = this.isPowerCarriage(carriage)
           const isPassengerCarriage = this.countsAsPassengerCarriage(carriage)
           const occupancy = this.normaliseOccupancy(carriage.Occupancy)
+          const label = String(this.coachLabel(carriage, carriage.displayPassengerNumber ?? passengerIndex))
           const normalised = {
             raw: carriage,
             train,
@@ -223,7 +184,8 @@ export default {
             passengerIndex: isPassengerCarriage ? passengerIndex : -1,
             isPowerCar,
             isPassengerCarriage,
-            label: this.coachLabel(carriage, carriage.displayPassengerNumber ?? passengerIndex),
+            label,
+            shortLabel: label.replace(/^(?:coach|carriage)\s+(?=\S)/i, ''),
             locationLabel: this.carriageLocationLabel(carriage, carriage.displayPassengerNumber ?? passengerIndex, train, trainIndex),
             features: this.carriageFeatures(carriage),
             occupancy,
@@ -248,40 +210,44 @@ export default {
       return this.normalisedCarriages.filter(carriage => carriage.isPowerCar)
     },
     normalisedUnits() {
-      return this.orderedTrains.map((train, trainIndex) => ({
-        key: train.ID || `unit-${trainIndex}`,
-        label: this.unitLabel(train, trainIndex),
-        carriages: this.normalisedCarriages.filter(carriage => carriage.trainIndex === trainIndex)
-      }))
+      return this.orderedTrains.map((train, trainIndex) => {
+        const carriages = this.normalisedCarriages.filter(carriage => carriage.trainIndex === trainIndex)
+        const toilets = new Map()
+        for (const carriage of carriages) {
+          const feature = carriage.features.find(item => item.key === 'toilet' || item.key === 'accessible-toilet')
+          if (!feature) continue
+          if (!toilets.has(feature.key)) toilets.set(feature.key, { ...feature, coaches: [] })
+          toilets.get(feature.key).coaches.push(carriage.shortLabel)
+        }
+        return {
+          key: train.ID || `unit-${trainIndex}`,
+          label: train.ID || this.orderedTrains.length > 1 ? this.unitLabel(train, trainIndex) : '',
+          model: train.VehicleTypeName,
+          carriages,
+          hasExtras: carriages.some(carriage => !carriage.isPowerCar && (carriage.hasOccupancy || carriage.features.length)),
+          toilets: [...toilets.values()]
+        }
+      }).filter(unit => unit.carriages.length)
     },
     formationSummary() {
-      const unitCount = this.orderedTrains.length
-      return `${unitCount} unit${unitCount === 1 ? '' : 's'} · ${this.formatCoachCount(this.passengerCarriages.length)}`
+      const count = this.orderedTrains.length
+      const coaches = this.formatCoachCount(this.passengerCarriages.length)
+      return count > 1 ? `${coaches} · ${count} units` : coaches
     },
     formationDetails() {
-      const powerCarCount = this.powerCarriages.length > 0
-        ? `${this.powerCarriages.length} power car${this.powerCarriages.length === 1 ? '' : 's'}`
-        : ''
-      const seatingClasses = [...new Set(this.passengerCarriages
-        .flatMap(carriage => this.normaliseCarriageClasses(carriage.raw.SeatingClasses))
-        .filter(seatingClass => seatingClass !== 'unknown'))]
-        .map(seatingClass => `${seatingClass.charAt(0).toUpperCase()}${seatingClass.slice(1)} class`)
-      const toiletLabels = this.passengerCarriages
-        .filter(carriage => carriage.features.some(feature => feature.key === 'toilet' || feature.key === 'accessible-toilet'))
-        .map(carriage => carriage.locationLabel)
-
+      const classes = this.displaySeatingClasses(this.passengerCarriages.flatMap(carriage => carriage.raw.SeatingClasses || []))
+      const power = this.powerCarriages.length
       return [
-        powerCarCount,
-        seatingClasses.length > 0 ? seatingClasses.join(' & ') : '',
-        toiletLabels.length > 0 ? `Toilets: ${toiletLabels.join(', ')}` : ''
-      ].filter(Boolean)
+        classes && `${classes} class`,
+        power ? `${power} power car${power === 1 ? '' : 's'}` : ''
+      ].filter(Boolean).join(' · ')
     },
     layoutStatus() {
       const knownOccupancies = this.passengerCarriages
         .map(carriage => carriage.occupancy)
         .filter(occupancy => occupancy >= 0)
 
-      if (knownOccupancies.length === 0) {
+      if (!knownOccupancies.length || knownOccupancies.length !== this.passengerCarriages.length) {
         return null
       }
 
@@ -295,12 +261,31 @@ export default {
     selectedCarriageSubtitle() {
       return [
         this.selectedCarriage?.train?.VehicleTypeName,
-        this.selectedCarriage?.train?.ID ? `Unit ${this.selectedCarriage.train.ID}` : '',
-        this.selectedCarriage?.id ? `${this.selectedCarriage?.isPowerCar ? 'Power car' : 'Carriage'} ${this.selectedCarriage.id}` : ''
+        this.selectedCarriage?.train?.ID ? `Unit ${this.selectedCarriage.train.ID}` : ''
       ].filter(Boolean).join(' · ')
     },
-    selectedCarriageToilets() {
-      return this.selectedCarriage?.raw?.Toilets || []
+    selectedFacilities() {
+      const carriage = this.selectedCarriage
+      if (!carriage || carriage.isPowerCar) return []
+      const facilities = carriage.features.filter(feature => !['toilet', 'accessible-toilet'].includes(feature.key))
+      const toilets = carriage.raw.Toilets || []
+      const counts = new Map()
+      for (const toilet of toilets) {
+        let label = toilet.Type || 'Toilet'
+        if (toilet.Accessible || label === 'Accessible') label = 'Accessible toilet'
+        if (!/toilet$/i.test(label)) label += ' toilet'
+        counts.set(label, (counts.get(label) || 0) + 1)
+      }
+      for (const [label, count] of counts) {
+        facilities.push({ key: label, icon: 'wc', label: count > 1 ? `${label} × ${count}` : label })
+      }
+      return facilities
+    },
+    detailGroups() {
+      return [
+        { title: this.selectedCarriage?.isPowerCar ? 'Power car' : 'Coach', items: this.selectedCarriageDetails },
+        { title: 'Train', items: this.selectedTrainDetails }
+      ].filter(group => group.items.length)
     },
     selectedCarriageDetails() {
       if (!this.selectedCarriage) {
@@ -315,6 +300,7 @@ export default {
         this.detail('Seats', carriage.SeatCount > 0 ? carriage.SeatCount : ''),
         this.detail('Carriage type', carriage.CarriageType),
         this.detail('Specific type', carriage.SpecificType, carriage.SpecificType !== carriage.CarriageType),
+        this.detail('Carriage ID', this.selectedCarriage.id, this.selectedCarriage.id !== carriage.VehicleID),
         this.detail('Vehicle ID', carriage.VehicleID),
         this.detail('Position in unit', carriage.VehiclePosition > 0 ? carriage.VehiclePosition : ''),
         this.detail('Length', carriage.LengthMM > 0 ? `${(carriage.LengthMM / 1000).toFixed(1)} m` : ''),
@@ -331,8 +317,7 @@ export default {
       const formationCount = this.trainPassengerCarriageCount(train)
 
       return [
-        this.detail('Vehicle', train.VehicleTypeName || train.VehicleType),
-        this.detail('Unit ID', train.ID),
+        this.detail('Vehicle', train.VehicleType, !train.VehicleTypeName),
         this.detail('Fleet', train.FleetID),
         this.detail('Power', train.PowerType),
         this.detail('Top speed', train.SpeedKMH > 0 ? `${train.SpeedKMH} km/h` : ''),
@@ -363,11 +348,12 @@ export default {
         : coach
     },
     carriageTitle(carriage) {
-      if (carriage.isPowerCar) {
-        return carriage.id ? `Power car ID: ${carriage.id}` : 'Power car'
-      }
-
-      return carriage.id ? `Carriage ID: ${carriage.id}` : carriage.label
+      return [
+        carriage.locationLabel,
+        carriage.hasOccupancy && carriage.occupancyLabel,
+        ...carriage.features.map(feature => feature.label),
+        carriage.id && `Vehicle ${carriage.id}`
+      ].filter(Boolean).join(' · ')
     },
     detail(label, value, include = true) {
       if (!include || value === '' || value === null || value === undefined) {
@@ -436,7 +422,8 @@ export default {
         return 'Unknown'
       }
 
-      return this.pretty.occupancyDescription(occupancy) || 'Unknown'
+      const description = this.pretty.occupancyDescription(occupancy)
+      return description === 'Very Busy' ? 'Very busy' : description || 'Unknown'
     },
     occupancyClasses(occupancy) {
       if (occupancy < 0) {
@@ -491,30 +478,20 @@ export default {
 
       return 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-200'
     },
-    carriageShellClasses(carriage) {
-      return carriage.isPowerCar ? 'w-[3.25rem] self-center' : 'w-[5.75rem]'
-    },
-    carriageButtonSizeClasses(carriage) {
-      if (carriage.isPowerCar) {
-        return 'min-h-[3.75rem] items-center justify-center px-1.5 py-1.5 border-slate-300 bg-slate-100 dark:border-slate-600 dark:bg-slate-700/70'
-      }
-
-      return 'min-h-[3.75rem] justify-between px-2.5 py-2'
-    },
     carriageShapeClasses(carriage) {
       if (this.normalisedCarriages.length === 1) {
-        return 'rounded-[1.75rem]'
+        return 'rounded-2xl'
       }
 
       if (carriage.index === 0) {
-        return 'rounded-l-[2rem] rounded-r-xl'
+        return 'rounded-l-3xl rounded-r-lg'
       }
 
       if (carriage.index === this.normalisedCarriages.length - 1) {
-        return 'rounded-l-xl rounded-r-[2rem]'
+        return 'rounded-l-lg rounded-r-3xl'
       }
 
-      return 'rounded-xl'
+      return 'rounded-lg'
     },
     carriageFeatures(carriage) {
       if (this.isPowerCarriage(carriage)) {
@@ -534,7 +511,7 @@ export default {
         features.push({
           key: hasAccessibleToilet ? 'accessible-toilet' : 'toilet',
           label: hasAccessibleToilet ? 'Accessible toilet' : 'Toilet',
-          icon: hasAccessibleToilet ? 'accessible' : 'wc'
+          icon: 'wc'
         })
       }
 

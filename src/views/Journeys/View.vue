@@ -347,7 +347,7 @@
 
         <section v-if="hasDetailedRailDetails" class="space-y-3">
           <div v-for="allocation in detailedRailAllocationGroups" :key="allocation.key" class="space-y-3">
-            <p v-if="allocation.label" class="border-t border-(--ui-divider) pt-4 text-sm font-semibold tabular-nums text-(--ui-text)">
+            <p v-if="detailedRailAllocationGroups.length > 1 && allocation.label" class="border-t border-(--ui-divider) pt-4 text-sm font-semibold tabular-nums text-(--ui-text)">
               {{ allocation.label }}
             </p>
             <article

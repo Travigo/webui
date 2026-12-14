@@ -301,6 +301,7 @@ import { journeyPlanForDisplay, journeyPlanRouteItems } from '@/plannerRouteItem
 
 import axios from 'axios'
 import API from '@/API'
+import { getMatchingServiceAlerts } from '@/serviceAlerts'
 import { isConnected, reportRequestFailure, reportRequestSuccess } from '@/offline/connectivity'
 import {
   auth0CacheScope,
@@ -782,7 +783,7 @@ export default {
         const requests = [
           needsJourneyDetails ? axios.get(`${API.URL}/core/journeys/${identifier}`, { params: { view: 'web' } }) : null,
           axios.get(`${API.URL}/core/journeys/${identifier}`, { params: { realtime_only: true, view: 'web' } }),
-          axios.get(`${API.URL}/core/service_alerts/matching/${identifier},${dayInstance}`, { params: { view: 'web' } })
+          getMatchingServiceAlerts([identifier, dayInstance])
         ]
         const results = await Promise.all(requests.map(request => {
           if (!request) return Promise.resolve({ status: 'skipped' })
@@ -817,7 +818,7 @@ export default {
         }
 
         if (alertsResult.status === 'fulfilled') {
-          this.featuredJourneyAlerts = Array.isArray(alertsResult.value.data) ? alertsResult.value.data : []
+          this.featuredJourneyAlerts = Array.isArray(alertsResult.value) ? alertsResult.value : []
         }
       } catch (error) {
         reportRequestFailure(error)
@@ -1174,17 +1175,16 @@ export default {
       }
 
       try {
-        const identifiers = encodeURIComponent(commute.alertIdentifiers.join(',')).replace(/%2C/g, ',')
         const stopLookups = commute.steps
           .map((step, index) => step.nextStopRef ? { step, index, promise: axios.get(`${API.URL}/core/stops/${encodeURIComponent(step.nextStopRef)}`, { params: { view: 'summary' } }) } : null)
           .filter(Boolean)
         const results = await Promise.allSettled([
-          axios.get(`${API.URL}/core/service_alerts/matching/${identifiers}`, { params: { view: 'web' } }),
+          getMatchingServiceAlerts(commute.alertIdentifiers),
           ...stopLookups.map(lookup => lookup.promise)
         ])
         if (requestVersion !== this.commuteAlertRequestVersion || commute.key !== this.featuredCommute?.key) return
         if (results[0].status === 'fulfilled') {
-          this.commuteAlerts = Array.isArray(results[0].value.data) ? results[0].value.data : []
+          this.commuteAlerts = Array.isArray(results[0].value) ? results[0].value : []
         } else {
           reportRequestFailure(results[0].reason)
         }

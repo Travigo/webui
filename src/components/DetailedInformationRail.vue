@@ -22,7 +22,7 @@
 
   <div v-if="showTrainLayout" class="mt-3 space-y-4">
     <section v-for="allocation in layoutSections" :key="allocation.key" class="space-y-1">
-      <p v-if="allocation.label" class="text-sm font-semibold tabular-nums text-(--ui-text)">
+      <p v-if="allocationSections.length > 1 && allocation.label" class="text-sm font-semibold tabular-nums text-(--ui-text)">
         {{ allocation.label }}
       </p>
       <TrainLayout :trains="allocation.trains" />
@@ -238,7 +238,7 @@ export default {
               index,
               locationLabel: [
                 this.carriageLocationLabel(carriage, passengerNumber, train, trainIndex),
-                allocation.label
+                this.allocationSections.length > 1 && allocation.label
               ].filter(Boolean).join(' · '),
               trainID: train.ID || trainIndex
             }))
