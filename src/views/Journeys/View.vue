@@ -304,6 +304,26 @@
           compact
         />
 
+        <section v-if="linkedJourneyItems.length" class="rounded-xl border border-(--ui-divider) bg-(--ui-subtle) p-4">
+          <h2 class="text-sm font-bold text-(--ui-text)">Linked journeys</h2>
+          <div class="mt-3 grid gap-2 sm:grid-cols-2">
+            <router-link
+              v-for="item in linkedJourneyItems"
+              :key="item.identifier"
+              :to="{ name: 'journeys/view', params: { id: item.identifier } }"
+              :aria-label="`View ${item.label.toLowerCase()}`"
+              class="flex min-h-14 items-center gap-3 rounded-xl bg-(--ui-panel) p-3 transition hover:bg-brand-blue/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
+            >
+              <span class="material-symbols-outlined shrink-0 text-[20px] text-brand-blue dark:text-brand-blue-light" aria-hidden="true">{{ item.icon }}</span>
+              <span class="min-w-0 flex-1">
+                <span class="block text-sm font-bold text-(--ui-text)">{{ item.label }}</span>
+                <span class="block text-xs text-(--ui-muted)">{{ item.description }}</span>
+              </span>
+              <span class="material-symbols-outlined shrink-0 text-[18px] text-(--ui-muted)" aria-hidden="true">chevron_right</span>
+            </router-link>
+          </div>
+        </section>
+
         <section
           v-if="journey?.RealtimeJourney?.ActivelyTracked && realtimeLastUpdatedAt"
           class="rounded-xl border border-green-100 bg-green-50 px-4 py-3 dark:border-green-900/50 dark:bg-green-950/30"
@@ -623,6 +643,22 @@ export default {
           : Object.keys(realtime?.Stops || {}).length ? 'Estimated times' : 'Timetable times',
         classes: 'bg-slate-100 text-slate-600'
       }
+    },
+    linkedJourneyItems() {
+      return [
+        {
+          identifier: this.journey?.PreviousJourneyRef,
+          label: 'Previous journey',
+          description: 'The vehicle ran this journey before this one.',
+          icon: 'arrow_back'
+        },
+        {
+          identifier: this.journey?.NextJourneyRef,
+          label: 'Next journey',
+          description: 'The vehicle is scheduled to run this journey next.',
+          icon: 'arrow_forward'
+        }
+      ].filter(item => item.identifier)
     },
     requestedServiceDate() {
       const date = Array.isArray(this.$route.query.date) ? this.$route.query.date[0] : this.$route.query.date
