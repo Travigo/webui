@@ -162,7 +162,7 @@
 
           <div v-else-if="!auth0.isAuthenticated" class="px-4 pb-4 sm:px-5 sm:pb-5">
             <div class="rounded-xl border border-brand-blue/20 bg-brand-blue/10 px-3 py-3 text-sm font-medium text-brand-blue-dark dark:border-brand-blue/40 dark:bg-brand-blue/100/10 dark:text-brand-blue-light">
-              Sign in to see your saved stops.
+              <button type="button" class="min-h-11 font-bold underline underline-offset-2" @click="auth0.loginWithRedirect({ appState: { targetUrl: $route.fullPath } })">Sign in</button> to see your saved stops.
             </div>
           </div>
 
@@ -187,23 +187,23 @@
       </div>
     </section>
 
-    <section class="ui-panel p-4 sm:p-5">
-      <div class="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 class="ui-section-title">Network summary</h2>
-        <p v-if="statsGeneratedAt" class="text-xs font-medium text-slate-600 dark:text-slate-300">Generated {{ statsGeneratedAt }}</p>
-      </div>
+    <details class="ui-panel group px-4 sm:px-5" @toggle="toggleStats">
+      <summary class="flex min-h-14 cursor-pointer list-none items-center justify-between gap-2">
+        <span class="ui-section-title">Network summary</span>
+        <span class="material-symbols-outlined text-xl group-open:rotate-180" aria-hidden="true">expand_more</span>
+      </summary>
+      <p v-if="statsGeneratedAt" class="mb-2 text-xs font-medium text-slate-600 dark:text-slate-300">Generated {{ statsGeneratedAt }}</p>
 
       <div v-if="statsLoading" class="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Loading network summary">
         <div v-for="index in 4" :key="index" class="h-14 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800"></div>
       </div>
 
-      <div v-else class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div v-else-if="stats" class="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <button
           v-for="summary in networkSummary"
           v-bind:key="summary.label"
           @click="openStatsModal(summary.view)"
-          class="rounded-lg bg-slate-50 px-3 py-2 text-left transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-slate-800 dark:hover:bg-slate-700"
-          :disabled="!stats"
+          class="rounded-lg bg-slate-50 px-3 py-2 text-left transition hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700"
         >
           <div class="flex items-center gap-1.5">
             <span class="material-symbols-outlined text-[18px] text-brand-blue dark:text-brand-blue-light" aria-hidden="true">{{ summary.icon }}</span>
@@ -222,7 +222,7 @@
 
       <router-link
         :to="{ name: 'datasources/home' }"
-        class="mt-4 flex items-center gap-3 border-t border-slate-100 px-1 pt-4 text-left transition hover:text-brand-blue dark:border-slate-800 sm:px-0"
+        class="my-4 flex items-center gap-3 border-t border-slate-100 px-1 pt-4 text-left transition hover:text-brand-blue dark:border-slate-800 sm:px-0"
       >
         <span class="ui-icon">
           <span class="material-symbols-outlined text-[22px]">database</span>
@@ -235,7 +235,7 @@
         </span>
         <span class="material-symbols-outlined shrink-0 text-xl text-slate-400">chevron_right</span>
       </router-link>
-    </section>
+    </details>
 
     <Modal
       v-model:open="statsModalOpen"
@@ -391,7 +391,7 @@ export default {
       }
 
       if (this.nearbyStops.length > 0) {
-        return 'Closest stops to your current location'
+        return ''
       }
 
       if (this.nearbyStopsError) return ''
@@ -1466,6 +1466,13 @@ export default {
 
       return earthRadiusMetres * c
     },
+    toggleStats(event) {
+      clearInterval(this.refreshTimer)
+      if (event.target.open) {
+        this.getStats()
+        this.refreshTimer = setInterval(this.getStats, 250000)
+      }
+    },
     getStats() {
       this.statsLoading = this.stats === undefined
       this.statsError = ''
@@ -1499,7 +1506,6 @@ export default {
     }
   },
   mounted () {
-    this.getStats()
     this.startNearbyLocationPollingIfAllowed()
     this.getSavedItems()
     this.getSavedCommutes()
@@ -1511,12 +1517,6 @@ export default {
         else this.refreshFeaturedJourneyInfo()
       }
     }, 60000)
-
-    if (this.stopPanelTab === 'saved') {
-      this.getSavedItems()
-    }
-
-    this.refreshTimer = setInterval(this.getStats, 250000)
   },
   watch: {
     'auth0.isAuthenticated'() {

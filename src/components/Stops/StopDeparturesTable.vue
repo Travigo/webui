@@ -1,17 +1,19 @@
 <template>
   <section
-    class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900"
+    class="overflow-clip rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900"
   >
-    <TabBar
-      v-if="showTabs"
-      :key="storageKey"
-      :tabs="tabs"
-      :model-value="activeTab"
-      :storage-key="storageKey"
-      @update:model-value="changeTab"
-    />
+    <div class="sticky top-0 z-10 flow-root bg-(--ui-panel)">
+      <TabBar
+        v-if="showTabs"
+        :key="storageKey"
+        :tabs="tabs"
+        :model-value="activeTab"
+        :storage-key="storageKey"
+        @update:model-value="changeTab"
+      />
 
-    <slot v-if="activeTab === 'departures' || activeTab === 'arrivals'" name="controls"></slot>
+      <slot v-if="activeTab === 'departures' || activeTab === 'arrivals'" name="controls"></slot>
+    </div>
     <Transition name="ui-fade" @leave="(_, remove) => remove()">
     <div v-if="activeTab === 'departures'" key="departures">
       <LoadingState
@@ -23,7 +25,7 @@
         :rows="4"
         :show-tabs="false"
       />
-      <div v-else-if="departuresError && (!departures || departures.length === 0)" class="p-4">
+      <div v-else-if="departuresError && (!departures || departures.length === 0)" class="p-4" role="alert">
         <div class="rounded-xl bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">
           <p class="font-bold">Departures unavailable</p>
           <p class="mt-1">The latest departure board could not be loaded.</p>
@@ -32,7 +34,7 @@
           </button>
         </div>
       </div>
-      <DeparturesList v-else :stop="stop" :departures="departures || []" :board-reference-time="boardReferenceTime" variant="compact"/>
+      <DeparturesList v-else :stop="stop" :departures="departures || []" :board-reference-time="boardReferenceTime" :now="now" variant="compact"/>
     </div>
 
     <div v-else-if="activeTab === 'arrivals'" key="arrivals">
@@ -45,7 +47,7 @@
         :rows="4"
         :show-tabs="false"
       />
-      <div v-else-if="arrivalsError && (!arrivals || arrivals.length === 0)" class="p-4">
+      <div v-else-if="arrivalsError && (!arrivals || arrivals.length === 0)" class="p-4" role="alert">
         <div class="rounded-xl bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">
           <p class="font-bold">Arrivals unavailable</p>
           <p class="mt-1">The latest arrival board could not be loaded.</p>
@@ -54,7 +56,7 @@
           </button>
         </div>
       </div>
-      <DeparturesList v-else :stop="stop" :departures="arrivals || []" :board-reference-time="boardReferenceTime" board-type="arrivals" variant="compact" />
+      <DeparturesList v-else :stop="stop" :departures="arrivals || []" :board-reference-time="boardReferenceTime" :now="now" board-type="arrivals" variant="compact" />
     </div>
 
     <div v-else-if="activeTab === 'map'" key="map">
@@ -104,6 +106,7 @@ export default {
       type: Boolean,
       default: false
     },
+    now: Number,
     boardReferenceTime: {
       type: [String, Number, Date],
       default: () => new Date()

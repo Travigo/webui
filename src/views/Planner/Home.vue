@@ -1,15 +1,14 @@
 <template>
   <div class="ui-page">
     <main class="mx-auto max-w-3xl">
-      <section class="ui-panel">
+      <section class="ui-panel overflow-clip">
         <header class="border-b border-slate-100 bg-white px-4 py-5 dark:border-slate-800 dark:bg-slate-900 sm:px-6 sm:py-6">
-          <div class="flex items-start gap-3">
+          <div class="flex items-center gap-3">
             <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-blue/10 text-brand-blue dark:bg-brand-blue/100/10 dark:text-brand-blue-light">
               <span class="material-symbols-outlined text-[25px]">route</span>
             </span>
             <div>
               <h1 class="ui-page-title">Where are you going?</h1>
-              <p class="ui-body mt-1">Compare public transport journeys and connections.</p>
             </div>
           </div>
         </header>
@@ -110,6 +109,7 @@
                   type="button"
                   class="min-h-11 rounded-xl px-3 text-sm font-bold transition"
                   :class="timeMode === option.value ? 'bg-white text-brand-blue shadow-sm dark:bg-slate-950 dark:text-brand-blue-light' : 'text-slate-500 dark:text-slate-400'"
+                  :aria-pressed="timeMode === option.value"
                   @click="timeMode = option.value"
                 >
                   {{ option.label }}
@@ -129,7 +129,13 @@
               <summary class="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 text-sm font-bold text-slate-800 dark:text-slate-100">
                 <span class="flex items-center gap-2">
                   <span class="material-symbols-outlined text-[20px] text-slate-400">tune</span>
-                  Preferences
+                  <span>
+                    Preferences
+                    <span v-if="maxChanges !== 3 || maxWalking !== 1000" class="block text-xs font-medium text-(--ui-muted)">
+                      {{ maxChanges === 0 ? 'Direct only' : 'Up to ' + maxChanges + (maxChanges === 1 ? ' change' : ' changes') }}
+                      · Walk up to {{ maxWalking }} m
+                    </span>
+                  </span>
                 </span>
                 <span class="material-symbols-outlined text-[20px] text-slate-400 transition group-open:rotate-180">expand_more</span>
               </summary>
@@ -161,7 +167,7 @@
 
           <button
             type="submit"
-            class="ui-button-primary min-h-14 w-full text-base"
+            class="ui-button-primary min-h-14 w-full scroll-mb-28 bg-brand-blue text-base"
             :disabled="!hasEndpoints"
           >
             Find journeys
@@ -258,7 +264,7 @@ export default {
         timezone: this.queryValue(query.destinationTimezone)
       }
       this.timeMode = this.queryValue(query.timeMode) || saved.timeMode || 'now'
-      this.maxChanges = Number(this.queryValue(query.maxChanges) || saved.maxChanges || 3)
+      this.maxChanges = Number(this.queryValue(query.maxChanges) || (saved.maxChanges ?? 3))
       this.maxWalking = Number(this.queryValue(query.maxWalking) || saved.maxWalking || 1000)
 
       if (queryOriginType === 'location' && /^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(queryOrigin)) {

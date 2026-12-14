@@ -20,32 +20,18 @@
         />
       </template>
 
-      <HorizontalScrollFade v-if="visibleServices.length > 0" class="-mx-1" track-class="gap-2 px-1 pb-1">
-        <router-link
-          v-for="service in visibleServices"
-          :key="service.PrimaryIdentifier"
-          :to="{ name: 'services/view', params: { id: service.PrimaryIdentifier } }"
-          class="shrink-0"
-        >
-          <ServiceIcon
-            class="h-6 rounded-md px-2 text-[0.72rem] font-bold shadow-sm"
-            style="line-height: 32px"
-            :service="service"
-          />
-        </router-link>
-      </HorizontalScrollFade>
-
       <div class="flex items-center justify-between gap-2 max-[359px]:flex-wrap">
-        <IconPillRow
-          class="min-w-0 max-sm:[&>button]:min-w-11 max-sm:[&>button]:px-1.5"
-          :chips="amenityChips"
-          :loading="loadingStopDetails"
-          :error="stopDetailsError"
-          loading-label="Loading amenities"
-          error-label="Amenities unavailable"
-          empty-label="No amenities listed"
-          @select="openAmenityModal"
-        />
+        <button
+          type="button"
+          class="flex min-h-11 items-center gap-1 text-sm font-semibold text-brand-blue"
+          :aria-expanded="detailsOpen"
+          aria-controls="stop-details"
+          @click="detailsOpen = !detailsOpen"
+        >
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">info</span>
+          Stop details
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">{{ detailsOpen ? 'expand_less' : 'expand_more' }}</span>
+        </button>
         <details ref="plannerMenu" class="relative ml-auto shrink-0" @keydown.esc="closePlannerMenu(true)" @focusout="handlePlannerBlur">
           <summary class="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-subtle)] px-2.5 text-sm font-semibold whitespace-nowrap text-[var(--ui-text)] transition-colors duration-(--motion-feedback) hover:border-brand-blue/50 focus-visible:outline-2 focus-visible:outline-brand-blue sm:px-3 [&::-webkit-details-marker]:hidden" aria-label="Plan journey">
             <span class="material-symbols-outlined text-[18px] text-brand-blue" aria-hidden="true">route</span>
@@ -65,6 +51,33 @@
             </router-link>
           </div>
         </details>
+      </div>
+      <div v-show="detailsOpen" id="stop-details" class="mt-2 space-y-2 border-t border-(--ui-divider) pt-3">
+        <HorizontalScrollFade v-if="visibleServices.length > 0" class="-mx-1" track-class="gap-2 px-1 pb-1">
+          <router-link
+            v-for="service in visibleServices"
+            :key="service.PrimaryIdentifier"
+            :to="{ name: 'services/view', params: { id: service.PrimaryIdentifier } }"
+            class="shrink-0"
+          >
+            <ServiceIcon
+              class="h-6 rounded-md px-2 text-[0.72rem] font-bold shadow-sm"
+              style="line-height: 32px"
+              :service="service"
+            />
+          </router-link>
+        </HorizontalScrollFade>
+
+        <IconPillRow
+          class="min-w-0 max-sm:[&>button]:min-w-11 max-sm:[&>button]:px-1.5"
+          :chips="amenityChips"
+          :loading="loadingStopDetails"
+          :error="stopDetailsError"
+          loading-label="Loading amenities"
+          error-label="Amenities unavailable"
+          empty-label="No amenities listed"
+          @select="openAmenityModal"
+        />
       </div>
     </PageHeader>
 
@@ -99,6 +112,7 @@
       :loading-arrivals="loadingArrivals"
       :arrivals-error="arrivalsError"
       :board-reference-time="boardReferenceTime"
+      :now="displayedTimes[currentTab] || $route.query.datetime ? undefined : currentTime"
       :show-details="false"
       :storage-key="`stop:${$route.path}`"
       show-map
@@ -112,11 +126,14 @@
           <template #updated><span v-if="lastUpdatedAt"> · {{ lastUpdatedLabel }}</span></template>
           <IconButton icon="refresh" label="Refresh board" shape="square" :disabled="boardLoading" :spinning="boardLoading" @click="refreshView()" />
         </BoardTimeControls>
-        <div v-if="boardLoading" class="flex flex-wrap items-center gap-x-2 px-3 py-2 text-sm text-slate-600 dark:text-slate-300">
-          <span role="status">{{ boardTakingLong ? 'The board is taking longer than expected.' : 'Loading board…' }}</span>
-          <button v-if="boardTakingLong" class="min-h-11 font-bold underline" type="button" @click="refreshView()">Retry now</button>
+        <div v-if="boardLoading && boardTakingLong" class="flex flex-wrap items-center gap-x-2 px-3 py-2 text-sm text-slate-600 dark:text-slate-300">
+          <span role="status">The board is taking longer than expected.</span>
+          <button class="min-h-11 font-bold underline" type="button" @click="refreshView()">Retry now</button>
         </div>
-        <div v-if="boardError" class="px-3 py-2 text-sm text-red-700 dark:text-red-300" role="alert">The selected board could not be loaded. <button class="min-h-11 font-bold underline" type="button" @click="refreshView()">Try again</button></div>
+        <div v-if="boardRefreshFailed" class="px-3 py-2 text-sm text-red-700 dark:text-red-300" role="alert">
+          Couldn’t refresh. Showing the previous board.
+          <button class="min-h-11 font-bold underline" type="button" @click="refreshView()">Try again</button>
+        </div>
       </template>
       <template #map>
         <StationMap
@@ -427,6 +444,7 @@ export default {
         departures: null
       },
       currentTime: Date.now(),
+      detailsOpen: false,
       amenityModalOpen: false,
       selectedAmenityKey: null,
 
@@ -460,7 +478,10 @@ export default {
     boardReferenceTime() {
       return this.displayedTimes[this.currentTab] || this.currentTime
     },
-    boardError() { return this.currentTab === 'arrivals' ? this.arrivalsError : this.currentTab === 'departures' && this.departuresError },
+    boardRefreshFailed() {
+      if (this.currentTab === 'arrivals') return this.arrivalsError && this.arrivals?.length
+      return this.currentTab === 'departures' && this.departuresError && this.departures?.length
+    },
     visibleServices() {
       return this.stop?.Services || []
     },
@@ -545,6 +566,7 @@ export default {
     '$route.params.id'(id, previous) {
       if (id === previous) return
       this.boardAbort?.abort(); this.boardRequestId++
+      this.detailsOpen = false
       this.stop = null; this.loadingStop = true
       this.departures = null; this.arrivals = null
       this.displayedTimes = { departures: '', arrivals: '' }
@@ -815,6 +837,7 @@ export default {
       this[loading] = true; this[error] = false
       const apply = (items, savedAt, source) => {
         if (generation !== this.boardRequestId || !Array.isArray(items)) return false
+        this.currentTime = Date.now()
         this[boardType] = this.filterElapsedBoardItems(items, datetime)
         this.displayedTimes[boardType] = datetime
         this.boardUpdatedAt[boardType] = new Date(savedAt)

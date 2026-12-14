@@ -6,14 +6,28 @@
       </div>
     </div>
 
-    <IconPillRow
-      v-if="facilityChips.length > 0"
-      :chips="facilityChips"
-      @select="openFacilityModal"
-    />
+    <div v-if="facilityChips.length" class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <button
+        v-for="facility in facilityChips"
+        :key="facility.key"
+        type="button"
+        class="flex min-h-11 items-center gap-2 rounded-xl bg-(--ui-subtle) px-2 py-2 text-left text-xs font-semibold text-(--ui-text) transition hover:bg-brand-blue/20 sm:px-3 sm:text-sm"
+        @click="openFacilityModal(facility.key)"
+      >
+        <span class="material-symbols-outlined text-[19px] text-brand-blue" aria-hidden="true">{{ facility.icon }}</span>
+        <span class="min-w-0 wrap-anywhere">{{ facility.label }}<span v-if="facility.badge"> ({{ facility.badge }})</span></span>
+      </button>
+    </div>
   </div>
 
-  <TrainLayout v-if="showTrainLayout" :trains="trains" />
+  <div v-if="showTrainLayout" class="mt-3 space-y-4">
+    <section v-for="allocation in layoutSections" :key="allocation.key" class="space-y-1">
+      <p v-if="allocation.label" class="text-sm font-semibold tabular-nums text-(--ui-text)">
+        {{ allocation.label }}
+      </p>
+      <TrainLayout :trains="allocation.trains" />
+    </section>
+  </div>
 
   <Modal
     v-model:open="facilityModalOpen"
@@ -30,7 +44,7 @@
             <div v-if="selectedFacility?.key === 'Toilets' && carriageToilets.length > 0" class="mt-4 space-y-2">
               <article
                 v-for="item in carriageToilets"
-                v-bind:key="`${item.carriage.ID}-${item.index}`"
+                v-bind:key="`${item.allocationKey}-${item.carriage.ID}-${item.index}`"
                 class="rounded-xl border border-slate-100 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-800/70"
               >
                 <div class="flex items-start gap-3">
@@ -62,14 +76,13 @@
 </template>
 
 <script>
-import IconPillRow from '@/components/IconPillRow.vue'
 import Modal from '@/components/Modal.vue'
 import TrainLayout from '@/components/TrainLayout.vue'
+import { groupRailAllocations } from '@/railAllocations.mjs'
 
 export default {
   name: 'DetailedInformationRail',
   components: {
-    IconPillRow,
     Modal,
     TrainLayout
   },
@@ -95,6 +108,12 @@ export default {
         return (first.Position || first.AllocationSequence || 0) -
           (second.Position || second.AllocationSequence || 0)
       })
+    },
+    layoutSections() {
+      return this.allocationSections.filter(group => group.trains.some(train => train.Carriages?.length))
+    },
+    allocationSections() {
+      return groupRailAllocations(this.trains, this.journey?.DepartureTimezone)
     },
     facilityChips() {
       return this.facilitySections.filter(facility => facility.available)
@@ -145,18 +164,18 @@ export default {
         },
         {
           key: 'DisabledAccess',
-          label: 'Accessible access',
+          label: 'Accessibility',
           icon: 'accessible',
           available: this.hasTrainFacility('DisabledAccess'),
-          summary: 'Accessible access is available.',
-          description: 'This service is listed as having accessible access facilities.'
+          summary: 'Accessibility features are available.',
+          description: 'Check with the operator for details of the facilities on this service.'
         },
         {
           key: 'Toilets',
           label: 'Toilets',
           icon: 'wc',
           available: this.hasTrainFacility('Toilets') || this.carriageToilets.length > 0,
-          badge: this.carriageToilets.length > 0 ? this.carriageToilets.length : '',
+          badge: this.distinctCarriageToiletCount || '',
           summary: 'Toilets are available.',
           description: this.carriageToilets.length > 0
             ? 'Toilet information is available by carriage.'
@@ -209,16 +228,30 @@ export default {
       return []
     },
     carriageToilets() {
-      return this.trains.flatMap((train, trainIndex) => {
-        return this.numberedTrainCarriages(train).flatMap(({ carriage, passengerNumber }) => {
-          return (carriage.Toilets || []).map((toilet, index) => ({
-            carriage,
-            toilet,
-            index,
-            locationLabel: this.carriageLocationLabel(carriage, passengerNumber, train, trainIndex)
-          }))
+      return this.allocationSections.flatMap(allocation => {
+        return allocation.trains.flatMap((train, trainIndex) => {
+          return this.numberedTrainCarriages(train).flatMap(({ carriage, passengerNumber }) => {
+            return (carriage.Toilets || []).map((toilet, index) => ({
+              allocationKey: allocation.key,
+              carriage,
+              toilet,
+              index,
+              locationLabel: [
+                this.carriageLocationLabel(carriage, passengerNumber, train, trainIndex),
+                allocation.label
+              ].filter(Boolean).join(' · '),
+              trainID: train.ID || trainIndex
+            }))
+          })
         })
       })
+    },
+    distinctCarriageToiletCount() {
+      return new Set(this.carriageToilets.map(item => {
+        const carriageID = item.carriage.VehicleID || item.carriage.CarriageID ||
+          item.carriage.ID || `position-${item.carriage.VehiclePosition || 0}`
+        return `${item.trainID}:${carriageID}:${item.index}:${item.toilet.Type || ''}`
+      })).size
     },
     carriages() {
       return this.trains.flatMap(train => train.Carriages || [])

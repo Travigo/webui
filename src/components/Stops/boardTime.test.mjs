@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { boardTimeChoices } from './boardTime.mjs'
+import { boardTimeChoices, boardCountdown } from './boardTime.mjs'
 
 test('board times use the stop timezone and reject clock-change gaps', () => {
   assert.equal(boardTimeChoices('2026-03-29', '01:30', 'Europe/London').length, 0)
@@ -12,4 +12,15 @@ test('ambiguous times expose both occurrences in chronological order', () => {
   assert.equal(choices.length, 2)
   assert.deepEqual(choices.map(choice => choice.offset), [60, 0])
   assert.ok(choices[0].toMillis() < choices[1].toMillis())
+})
+
+test('countdowns only show nearby journeys on a current board, including across midnight', () => {
+  const now = Date.parse('2026-12-13T23:58:30Z')
+  assert.equal(boardCountdown(Date.parse('2026-12-14T00:01:00Z'), now), '3 min')
+  assert.equal(boardCountdown(now, now), 'Due')
+  assert.equal(boardCountdown(now - 60000, now), '')
+  assert.equal(boardCountdown(now + 3600000, now), '60 min')
+  assert.equal(boardCountdown(now + 3600001, now), '')
+  assert.equal(boardCountdown(now, null), '')
+  assert.equal(boardCountdown(NaN, now), '')
 })

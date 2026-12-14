@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-slate-100 px-3 py-1.5 sm:py-3 dark:border-slate-800">
     <div class="min-w-0 flex-1 text-sm font-semibold">
-      {{ boardType === 'arrivals' ? 'Arriving' : 'Departing' }} from: {{ label }}
+      {{ selected ? 'From ' + label : (boardType === 'arrivals' ? 'Upcoming arrivals' : 'Upcoming departures') }}
       <span class="block text-xs font-normal text-slate-600 dark:text-slate-300">{{ timezone }}<slot name="updated" /></span>
     </div>
     <div class="ml-auto flex shrink-0 gap-1.5">

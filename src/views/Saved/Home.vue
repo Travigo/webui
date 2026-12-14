@@ -57,7 +57,7 @@
 
       <div v-else-if="!auth0.isAuthenticated" class="px-4 py-6 sm:px-5">
         <div class="rounded-xl border border-brand-blue/20 bg-brand-blue/10 px-4 py-3 text-sm font-medium text-brand-blue-dark dark:border-brand-blue/40 dark:bg-brand-blue/100/10 dark:text-brand-blue-light">
-          Sign in to see your saved stops.
+          <button type="button" class="min-h-11 font-bold underline underline-offset-2" @click="auth0.loginWithRedirect({ appState: { targetUrl: $route.fullPath } })">Sign in</button> to see your saved stops.
         </div>
       </div>
 
@@ -115,7 +115,7 @@
 
       <div v-else-if="!auth0.isAuthenticated" class="px-4 py-6 sm:px-5">
         <div class="rounded-xl border border-brand-blue/20 bg-brand-blue/10 px-4 py-3 text-sm font-medium text-brand-blue-dark dark:border-brand-blue/40 dark:bg-brand-blue/100/10 dark:text-brand-blue-light">
-          Sign in to see your saved journeys.
+          <button type="button" class="min-h-11 font-bold underline underline-offset-2" @click="auth0.loginWithRedirect({ appState: { targetUrl: $route.fullPath } })">Sign in</button> to see your saved journeys.
         </div>
       </div>
 

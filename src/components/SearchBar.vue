@@ -125,68 +125,72 @@
     close-label="Close search filters"
     body-class="max-h-[calc(88dvh-7rem)] overflow-y-auto overscroll-contain p-4 sm:p-5"
   >
-          <div class="space-y-5">
-            <section
-              v-for="section in filterSections"
-              v-bind:key="section.id"
-            >
-              <div class="mb-2 flex items-end justify-between gap-3">
-                <div>
-                  <h3 class="text-sm font-bold text-slate-950 dark:text-slate-100">{{ section.title }}</h3>
-                  <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400" v-if="section.description">{{ section.description }}</p>
-                </div>
-                <span class="shrink-0 text-xs font-bold text-brand-blue dark:text-brand-blue-light" v-if="selectedSectionCount(section.id) > 0">
-                  {{ selectedSectionCount(section.id) }} selected
-                </span>
-              </div>
-
-              <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                <button
-                  v-for="option in section.options"
-                  v-bind:key="option.id"
-                  type="button"
-                  class="flex min-h-16 items-center gap-3 rounded-xl border px-3 py-3 text-left transition"
-                  :class="isFilterSelected(section.id, option.id)
-                    ? 'border-brand-blue/40 bg-brand-blue/10 text-brand-blue shadow-sm dark:border-brand-blue/40 dark:bg-brand-blue/100/10 dark:text-brand-blue-light'
-                    : 'border-slate-200 bg-white text-slate-700 hover:border-brand-blue/20 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-brand-blue/40 dark:hover:bg-brand-blue/100/10'"
-                  @click="toggleFilter(section.id, option.id)"
-                >
-                  <span
-                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
-                    :class="isFilterSelected(section.id, option.id) ? 'bg-brand-blue text-white' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'"
-                  >
-                    <span class="material-symbols-outlined text-[21px] leading-none">{{ option.icon }}</span>
-                  </span>
-                  <span class="min-w-0 flex-1">
-                    <span class="block text-sm font-bold leading-tight">{{ option.label }}</span>
-                  </span>
-                  <span
-                    class="material-symbols-outlined text-[20px]"
-                    :class="isFilterSelected(section.id, option.id) ? 'text-brand-blue dark:text-brand-blue-light' : 'text-slate-300 dark:text-slate-600'"
-                  >
-                    {{ isFilterSelected(section.id, option.id) ? 'check_circle' : 'radio_button_unchecked' }}
-                  </span>
-                </button>
-              </div>
-            </section>
+    <div class="space-y-5">
+      <section
+        v-for="section in filterSections"
+        v-bind:key="section.id"
+      >
+        <div class="mb-2 flex items-end justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-950 dark:text-slate-100">{{ section.title }}</h3>
+            <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400" v-if="section.description">{{ section.description }}</p>
           </div>
+          <span class="shrink-0 text-xs font-bold text-brand-blue dark:text-brand-blue-light" v-if="selectedSectionCount(section.id) > 0">
+            {{ selectedSectionCount(section.id) }} selected
+          </span>
+        </div>
 
-          <div class="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
-            <button
-              type="button"
-              class="min-h-11 rounded-xl px-3 py-2 text-sm font-bold text-slate-500 transition hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-              @click="clearFilters"
+        <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <button
+            v-for="option in section.options"
+            v-bind:key="option.id"
+            type="button"
+            class="flex min-h-16 items-center gap-3 rounded-xl border px-3 py-3 text-left transition"
+            :class="isFilterSelected(section.id, option.id)
+              ? 'border-brand-blue/40 bg-brand-blue/10 text-brand-blue shadow-sm dark:border-brand-blue/40 dark:bg-brand-blue/100/10 dark:text-brand-blue-light'
+              : 'border-slate-200 bg-white text-slate-700 hover:border-brand-blue/20 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-brand-blue/40 dark:hover:bg-brand-blue/100/10'"
+            :aria-pressed="isFilterSelected(section.id, option.id)"
+            :aria-label="option.label"
+            @click="toggleFilter(section.id, option.id)"
+          >
+            <span
+              class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+              :class="isFilterSelected(section.id, option.id) ? 'bg-brand-blue text-white' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'"
             >
-              Clear all
-            </button>
-            <button
-              type="button"
-              class="min-h-11 rounded-xl bg-brand-blue px-4 py-2 text-sm font-bold text-white shadow-lg shadow-brand-blue/20"
-              @click="closeFilters"
+              <span class="material-symbols-outlined text-[21px] leading-none">{{ option.icon }}</span>
+            </span>
+            <span class="min-w-0 flex-1">
+              <span class="block text-sm font-bold leading-tight">{{ option.label }}</span>
+            </span>
+            <span
+              class="material-symbols-outlined text-[20px]"
+              :class="isFilterSelected(section.id, option.id) ? 'text-brand-blue dark:text-brand-blue-light' : 'text-slate-300 dark:text-slate-600'"
             >
-              Apply filters
-            </button>
-          </div>
+              {{ isFilterSelected(section.id, option.id) ? 'check_circle' : 'radio_button_unchecked' }}
+            </span>
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <template #footer>
+      <div class="flex items-center justify-between gap-3">
+        <button
+          type="button"
+          class="min-h-11 rounded-xl px-3 py-2 text-sm font-bold text-slate-500 transition hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+          @click="clearFilters"
+        >
+          Clear all
+        </button>
+        <button
+          type="button"
+          class="min-h-11 rounded-xl bg-brand-blue px-4 py-2 text-sm font-bold text-white shadow-lg shadow-brand-blue/20"
+          @click="applyFilters"
+        >
+          Apply filters
+        </button>
+      </div>
+    </template>
   </Modal>
 </template>
 
@@ -299,6 +303,7 @@ export default {
       editingSelection: false,
       activeResultIndex: -1,
       filtersOpen: false,
+      draftFilters: {},
       selectedFilters: {
         transportType: []
       },
@@ -317,7 +322,7 @@ export default {
             { id: 'Ferry', label: 'Ferry', icon: 'directions_boat' },
             { id: 'CableCar', label: 'Cable car', icon: 'gondola_lift' },
             { id: 'Funicular', label: 'Funicular', icon: 'funicular' },
-            { id: 'Taxi Bus', label: 'Bus', icon: 'directions_bus' },
+            { id: 'Taxi Bus', label: 'Taxi bus', icon: 'directions_bus' },
             { id: 'UNKNOWN', label: 'Other', icon: 'pin_drop' },
           ],
         }
@@ -391,9 +396,11 @@ export default {
         })
     },
     openFilters() {
+      this.draftFilters = { ...this.selectedFilters }
       this.filtersOpen = true
     },
-    closeFilters() {
+    applyFilters() {
+      this.selectedFilters = this.draftFilters
       this.filtersOpen = false
       this.searchStops()
     },
@@ -401,29 +408,19 @@ export default {
       this.$refs.searchInput?.focus()
     },
     selectedSectionCount(sectionId) {
-      return this.selectedFilters[sectionId]?.length || 0
+      return this.draftFilters[sectionId]?.length || 0
     },
     isFilterSelected(sectionId, optionId) {
-      return this.selectedFilters[sectionId]?.includes(optionId) || false
+      return this.draftFilters[sectionId]?.includes(optionId) || false
     },
     toggleFilter(sectionId, optionId) {
-      const selectedOptions = this.selectedFilters[sectionId] || []
-
-      if (this.isFilterSelected(sectionId, optionId)) {
-        this.selectedFilters = {
-          ...this.selectedFilters,
-          [sectionId]: selectedOptions.filter(id => id !== optionId)
-        }
-        return
-      }
-
-      this.selectedFilters = {
-        ...this.selectedFilters,
-        [sectionId]: [...selectedOptions, optionId]
-      }
+      const selected = this.draftFilters[sectionId] || []
+      this.draftFilters[sectionId] = selected.includes(optionId)
+        ? selected.filter(id => id !== optionId)
+        : [...selected, optionId]
     },
     clearFilters() {
-      this.selectedFilters = Object.fromEntries(
+      this.draftFilters = Object.fromEntries(
         this.filterSections.map(section => [section.id, []])
       )
     },

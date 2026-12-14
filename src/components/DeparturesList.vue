@@ -19,16 +19,14 @@
         {{ departureDayLabel(index) }}
       </div>
 
-      <router-link
-        class="grid min-h-11 min-w-0 grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-2.5 px-3 py-2 transition hover:bg-slate-50 sm:grid-cols-[3.25rem_minmax(0,1fr)_auto] sm:gap-3 sm:py-3 dark:hover:bg-slate-800/70"
-        :class="{
-          'opacity-70': isCancelled(departure)
-        }"
-        :to="{'name': 'journeys/view', params: {'id': departure.Journey.PrimaryIdentifier}, query: {'date': journeyRunDate(departure, index)}}"
-        v-if="departure.Journey.PrimaryIdentifier !=''"
+      <component
+        :is="departure.Journey.PrimaryIdentifier ? 'router-link' : 'div'"
+        :to="departure.Journey.PrimaryIdentifier ? { name: 'journeys/view', params: { id: departure.Journey.PrimaryIdentifier }, query: { date: journeyRunDate(departure, index) } } : undefined"
+        class="grid min-w-0 scroll-mt-36 scroll-mb-24 grid-cols-[2.5rem_minmax(0,1fr)_auto_4rem] items-center gap-2 px-3 py-2.5 transition max-[359px]:gap-1 max-[359px]:px-2 sm:grid-cols-[3rem_minmax(0,1fr)_auto_5rem] sm:gap-4 sm:px-4 sm:py-3"
+        :class="{ 'hover:bg-slate-50 dark:hover:bg-slate-800/70': departure.Journey.PrimaryIdentifier }"
       >
         <ServiceIcon
-          v-if="departure.Journey.Service!==undefined"
+          v-if="departure.Journey.Service?.ServiceName || departure.Journey.Service?.BrandIcon"
           class="h-10 min-w-10 rounded-lg text-sm shadow-sm max-sm:overflow-hidden max-sm:px-1 max-sm:[&_span.w-full]:truncate sm:h-12 sm:min-w-12 sm:rounded-xl sm:text-base sm:leading-[48px]"
           :service="departure.Journey.Service"
           :short="departure.Journey.Service?.BrandDisplayMode=='short'"
@@ -42,7 +40,7 @@
 
         <div class="min-w-0">
           <div class="flex min-w-0 items-center gap-1.5">
-            <p class="text-[15px] font-bold leading-tight text-slate-950 max-sm:line-clamp-2 sm:truncate sm:text-base">
+            <p class="text-[15px] font-bold leading-tight text-slate-950 wrap-anywhere sm:text-base">
               {{ departure.DestinationDisplay }}
             </p>
             <JourneyAlertIndicator
@@ -50,95 +48,31 @@
               :journey-title="departure.DestinationDisplay || 'Journey'"
             />
           </div>
-          <div v-if="departure.Journey.Service?.ServiceName" class="mt-1 flex min-w-0 items-center gap-2">
-            <ServiceIcon
-              class="h-5 max-w-full rounded-md px-1.5 text-[11px] leading-5"
-              style="line-height: 20px"
-              :service="departure.Journey.Service"
-              name-only
-            />
-          </div>
+          <p v-if="departure.Journey.Service?.ServiceName" class="mt-1 text-xs leading-snug text-(--ui-muted) wrap-anywhere">
+            {{ departure.Journey.Service.ServiceName }}
+          </p>
         </div>
 
-        <div class="flex min-w-0 items-center gap-1 text-right sm:gap-2">
-          <div>
-            <div
-              class="text-[15px] font-bold leading-tight tabular-nums"
-              :class="boardTimeClass(departure) || 'text-slate-950 dark:text-slate-100'"
-            >
-              <span v-departure-time="departure" class="rounded-sm">{{ this.pretty.time(departure.Time, stop.Timezone) }}</span>
+        <div v-board-change:platform="departure" class="rounded-lg text-center">
+          <div v-if="departure.Platform && !isCancelled(departure)" class="w-14 rounded-lg bg-(--ui-subtle) px-1.5 py-1 text-(--ui-text) wrap-anywhere">
+            <div class="text-[10px] font-semibold leading-tight text-(--ui-muted)">
+              {{ departure.PlatformType === 'ACTUAL' ? 'Plat.' : 'Est. plat.' }}
             </div>
-            <div class="mt-1 inline-flex rounded-md bg-red-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white" v-if="isCancelled(departure)">
-              Cancelled
-            </div>
-            <template v-else>
-              <div v-if="departure.Platform" class="mt-0.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
-                {{ departure.PlatformType === 'ACTUAL' ? 'Platform' : 'Est. platform' }} {{ departure.Platform }}
-              </div>
-              <div v-if="boardStatus(departure)" class="mt-0.5 text-xs" :class="boardTimeClass(departure) || 'text-slate-600 dark:text-slate-300'">{{ boardStatus(departure) }}</div>
-            </template>
+            <div class="text-sm font-bold leading-tight tabular-nums">{{ departure.Platform }}</div>
           </div>
-          <span class="material-symbols-outlined text-lg text-slate-400">chevron_right</span>
-        </div>
-      </router-link>
-
-      <div
-        class="grid min-h-11 min-w-0 grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-2.5 px-3 py-2 sm:grid-cols-[3.25rem_minmax(0,1fr)_auto] sm:gap-3 sm:py-3"
-        :class="{
-          'opacity-70': isCancelled(departure)
-        }"
-        v-else
-      >
-        <ServiceIcon
-          v-if="departure.Journey.Service!==undefined"
-          class="h-10 min-w-10 rounded-lg text-sm shadow-sm max-sm:overflow-hidden max-sm:px-1 max-sm:[&_span.w-full]:truncate sm:h-12 sm:min-w-12 sm:rounded-xl sm:text-base sm:leading-[48px]"
-          :service="departure.Journey.Service"
-          :short="departure.Journey.Service?.BrandDisplayMode=='short'"
-        />
-        <div
-          v-else
-          class="flex h-10 min-w-10 items-center justify-center rounded-lg bg-brand-blue text-white shadow-sm sm:h-12 sm:min-w-12 sm:rounded-xl"
-        >
-          <span class="material-symbols-outlined text-[24px]">directions_bus</span>
         </div>
 
-        <div class="min-w-0">
-          <div class="flex min-w-0 items-center gap-1.5">
-            <p class="text-[15px] font-bold leading-tight text-slate-950 max-sm:line-clamp-2 sm:truncate sm:text-base">
-              {{ departure.DestinationDisplay }}
-            </p>
-            <JourneyAlertIndicator
-              :alerts="alertsFor(departure)"
-              :journey-title="departure.DestinationDisplay || 'Journey'"
-            />
+        <div class="text-right tabular-nums">
+          <div class="text-lg font-bold leading-tight sm:text-xl" :class="boardTimeClass(departure) || 'text-(--ui-text)'">
+            <span v-board-change:time="departure" class="rounded-sm">{{ pretty.time(departure.Time, stop.Timezone) }}</span>
           </div>
-          <ServiceIcon
-            v-if="departure.Journey.Service!==undefined"
-            class="mt-1 h-5 max-w-full rounded-md px-1.5 text-[11px] leading-5"
-            style="line-height: 20px"
-            :service="departure.Journey.Service"
-            name-only
-          />
+          <div v-if="isCancelled(departure)" class="ui-time-cancelled mt-1 text-xs font-bold">Cancelled</div>
+          <div v-else-if="countdowns[index] || boardStatus(departure)" class="mt-1 text-xs font-semibold text-(--ui-muted)">
+            {{ countdowns[index] }}
+            <div v-if="boardStatus(departure)" class="text-[11px] font-medium" :class="boardTimeClass(departure)">{{ boardStatus(departure) }}</div>
+          </div>
         </div>
-
-        <div class="min-w-0 text-right">
-          <div
-            class="text-[15px] font-bold leading-tight tabular-nums"
-            :class="boardTimeClass(departure) || 'text-slate-950 dark:text-slate-100'"
-          >
-            <span v-departure-time="departure" class="rounded-sm">{{ this.pretty.time(departure.Time, stop.Timezone) }}</span>
-          </div>
-          <div class="mt-1 inline-flex rounded-md bg-red-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white" v-if="isCancelled(departure)">
-            Cancelled
-          </div>
-          <template v-else>
-            <div v-if="departure.Platform" class="mt-0.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
-              {{ departure.PlatformType === 'ACTUAL' ? 'Platform' : 'Est. platform' }} {{ departure.Platform }}
-            </div>
-            <div v-if="boardStatus(departure)" class="mt-0.5 text-xs" :class="boardTimeClass(departure) || 'text-slate-600 dark:text-slate-300'">{{ boardStatus(departure) }}</div>
-          </template>
-        </div>
-      </div>
+      </component>
     </div>
   </div>
   <div v-else class="mb-4 last:mb-0 " v-for="(departure, index) in this.departures" v-bind:key="departure.OccurrenceIdentifier || `${departure.Journey?.PrimaryIdentifier}-${index}`">
@@ -184,7 +118,7 @@
 <script>
 import ServiceIcon from '@/components/ServiceIcon.vue'
 import DepartureTimeView from '@/components/Stops/DepartureTimeView.vue'
-import DepartureTypeIcon from '@/components/DepartureTypeIcon.vue'
+import { boardCountdown } from './Stops/boardTime.mjs'
 import JourneyAlertIndicator from '@/components/JourneyAlertIndicator.vue'
 import Notice from '@/components/Notice.vue'
 import axios from 'axios'
@@ -195,16 +129,18 @@ import { DateTime } from 'luxon'
 
 export default {
   directives: {
-    departureTime: {
-      updated(element, { value, oldValue, instance }) {
-        if (!value.OccurrenceIdentifier || value.OccurrenceIdentifier !== oldValue?.OccurrenceIdentifier ||
-            value.Time === oldValue.Time || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    boardChange: {
+      updated(element, { value, oldValue, instance, arg }) {
+        if (!value.OccurrenceIdentifier || value.OccurrenceIdentifier !== oldValue?.OccurrenceIdentifier) return
 
         const timezone = instance.stop?.Timezone
-        if (Pretty.time(value.Time, timezone) === Pretty.time(oldValue.Time, timezone)) return
+        if (arg === 'time') {
+          if (value.Time === oldValue.Time || Pretty.time(value.Time, timezone) === Pretty.time(oldValue.Time, timezone)) return
+        } else if (value.Platform === oldValue.Platform && value.PlatformType === oldValue.PlatformType) return
 
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
         const tint = getComputedStyle(element).getPropertyValue('--ui-time-highlight').trim()
-        element.animate?.([{ backgroundColor: tint }, { backgroundColor: 'transparent' }], {
+        element.animate?.([{ backgroundColor: tint, boxShadow: `0 0 0 3px ${tint}` }, { backgroundColor: 'transparent', boxShadow: '0 0 0 0 transparent' }], {
           duration: 400,
           easing: 'ease-out'
         })
@@ -222,6 +158,7 @@ export default {
       type: String,
       default: 'departures'
     },
+    now: Number,
     boardReferenceTime: {
       type: [String, Number, Date],
       default: () => new Date()
@@ -230,7 +167,6 @@ export default {
   components: {
     ServiceIcon,
     DepartureTimeView,
-    DepartureTypeIcon,
     JourneyAlertIndicator,
     Notice
   },
@@ -251,6 +187,12 @@ export default {
     }
   },
   computed: {
+    countdowns() {
+      if (!this.now) return []
+      return this.normalisedDepartureDates.map((time, index) =>
+        this.departures[index].Time ? boardCountdown(time.toMillis(), this.now) : ''
+      )
+    },
     emptyTodayDateLabel() {
       if (!this.departures?.length) return ''
 

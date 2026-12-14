@@ -6,70 +6,115 @@
   />
 
   <div v-else-if="journey" class="ui-page ui-page-stack">
-    <PageHeader
-      :title="journeyHeaderTitle"
-      variant="panel"
-      compact
-    >
-      <template #meta>
-        <div class="mb-1 flex flex-wrap items-center gap-2">
+    <header class="ui-panel px-3 py-2 sm:px-5 sm:py-3">
+      <div class="flex items-center gap-2">
+        <div class="min-w-0 flex-1">
           <router-link
             v-if="journey.Service?.PrimaryIdentifier"
             :to="{ name: 'services/view', params: { id: journey.Service.PrimaryIdentifier } }"
-            class="inline-flex min-h-11 items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
+            class="inline-flex min-h-11 max-w-full items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
             :aria-label="`View ${journey.Service.ServiceName || journey.Service.PrimaryName || 'service'} details`"
             :title="`View ${journey.Service.ServiceName || journey.Service.PrimaryName || 'service'} details`"
           >
             <ServiceIcon
-              class="h-6 rounded-md px-2 text-xs font-bold shadow-sm"
+              class="h-6 max-w-full overflow-hidden rounded-md px-2 text-xs font-bold shadow-sm [&_span.w-full]:truncate"
               style="line-height: 24px"
               :service="journey.Service"
             />
           </router-link>
           <ServiceIcon
             v-else-if="journey.Service!==undefined"
-            class="h-6 rounded-md px-2 text-xs font-bold shadow-sm"
+            class="h-6 max-w-full overflow-hidden rounded-md px-2 text-xs font-bold shadow-sm [&_span.w-full]:truncate"
             style="line-height: 24px"
             :service="journey.Service"
           />
-          <span
-            class="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-bold"
-            :class="journeyStatus.classes"
-          >
-            <DepartureTypeIcon :journey="journey"/>
-            {{ journeyStatus.label }}
-          </span>
-          <span
-            v-if="journeyFromCache || realtimeStale"
-            class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-xs font-bold text-amber-800 dark:bg-amber-500/10 dark:text-amber-200"
-          >
-            <span class="material-symbols-outlined text-[15px]">schedule</span>
-            {{ journeyDataLabel }}
-          </span>
         </div>
-      </template>
+        <IconButton
+          icon="refresh"
+          label="Refresh realtime journey"
+          :disabled="loadingRealtime"
+          :spinning="loadingRealtime"
+          @click="getRealtimeJourney()"
+        />
 
-      <template #actions>
-          <IconButton
-            icon="refresh"
-            label="Refresh realtime journey"
-            :disabled="loadingRealtime"
-            :spinning="loadingRealtime"
-            @click="getRealtimeJourney()"
-          />
-          
-          <EntityActionButtons
-            entity-type="Journey"
-            :entity-name="journeyTitle"
-            :entity-identifier="$route.params.id"
-            :notification-types="journeyNotificationTypes"
-            shape="square"
-          />
-      </template>
+        <EntityActionButtons
+          entity-type="Journey"
+          :entity-name="journeyTitle"
+          :entity-identifier="$route.params.id"
+          :notification-types="journeyNotificationTypes"
+          shape="square"
+        />
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-xs font-medium text-(--ui-muted)">
+        <span
+          class="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-bold"
+          :class="journeyStatus.classes"
+        >
+          <DepartureTypeIcon :journey="journey"/>
+          {{ journeyStatus.label }}
+          <time v-if="showLiveAge" :datetime="realtimeLastUpdatedAt.toISOString()" :title="realtimeLastUpdatedAt.toLocaleString()">
+            · {{ realtimeUpdateAgeLabel }}
+          </time>
+        </span>
+        <span
+          v-if="journeyFromCache || realtimeStale"
+          class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-xs font-bold text-amber-800 dark:bg-amber-500/10 dark:text-amber-200"
+        >
+          <span class="material-symbols-outlined text-[15px]">schedule</span>
+          {{ journeyDataLabel }}
+        </span>
+        <span v-if="journeyServiceDateLabel">{{ journeyServiceDateLabel }}</span>
+      </div>
 
+      <h1 class="my-3 text-base font-bold leading-tight tracking-tight text-(--ui-text) sm:text-lg">
+        <template v-if="journeyPoints.length > 1 && journeyPoints.at(-1).lastOne">
+          <span
+            v-for="index in [0, journeyPoints.length - 1]"
+            :key="index"
+            class="relative grid grid-cols-[1rem_minmax(0,1fr)_auto] gap-x-2 first:pb-2"
+          >
+            <span class="relative flex justify-center" aria-hidden="true">
+              <span v-if="!index" class="absolute top-2.5 h-[calc(100%+0.5rem)] w-0.5 bg-(--brand-blue)/50"></span>
+              <span class="relative mt-1 size-3 rounded-full border-[3px] border-(--brand-blue)" :class="index ? 'bg-brand-blue' : 'bg-(--ui-panel)'"></span>
+            </span>
+            <span class="wrap-anywhere">
+              <span class="sr-only">{{ index ? 'To' : 'From' }}</span>
+              {{ index ? journeyTitle : journeyPoints[0].stop.PrimaryName }}
+            </span>
+            <span
+              class="tabular-nums"
+              :class="journey.RealtimeJourney?.Cancelled || pointCancelled(journeyPoints[index]) ? 'ui-time-cancelled line-through' : timelineTimes[index].colour"
+            >
+              <span class="sr-only">{{ timelineTimes[index].label }}</span>
+              {{ timelineTimes[index].display }}
+            </span>
+          </span>
+        </template>
+        <template v-else>{{ journeyHeaderTitle }}</template>
+      </h1>
+
+      <button
+        v-if="progress"
+        type="button"
+        class="mb-2 block w-full rounded-xl bg-(--ui-subtle) px-3 py-2.5 text-left text-sm text-(--ui-text) transition hover:bg-brand-blue/15"
+        @click="jumpToNextStop"
+      >
+        <span class="flex items-center justify-between gap-2 text-xs font-semibold text-(--ui-muted)">
+          <span class="text-brand-blue">{{ progressLabel }}</span>
+          <span>{{ progress.reached }} of {{ progress.total }} stops reached</span>
+        </span>
+        <span class="mt-1 flex items-center gap-1.5 font-bold">
+          <span class="min-w-0 flex-1 wrap-anywhere">{{ progress.point.stop.PrimaryName }}</span>
+          <span v-if="progressTime" class="text-xs tabular-nums">{{ progressTime }}</span>
+          <span class="material-symbols-outlined text-[17px]" aria-hidden="true">arrow_downward</span>
+        </span>
+        <span class="mt-2 block h-1.5 overflow-hidden rounded-full bg-(--brand-blue)/20" aria-hidden="true">
+          <span class="block h-full rounded-full bg-brand-blue" :style="{ width: (progress.reached / progress.total * 100) + '%' }"></span>
+        </span>
+      </button>
       <p
-        class="truncate text-xs font-medium text-slate-500 dark:text-slate-400"
-        v-if="journey.RealtimeJourney && journey.RealtimeJourney.ActivelyTracked && journey.RealtimeJourney.VehicleLocationDescription && !realtimeTooOld"
+        v-if="journey.RealtimeJourney?.ActivelyTracked && journey.RealtimeJourney.VehicleLocationDescription && !progress?.atStop && !realtimeTooOld && !journey.RealtimeJourney.Cancelled"
+        class="mb-2 text-xs font-medium text-(--ui-muted) wrap-anywhere"
       >
         {{ journey.RealtimeJourney.VehicleLocationDescription }}
       </p>
@@ -77,18 +122,18 @@
       <div v-if="headerJourneyDetailsItem" class="flex items-center gap-2 border-t border-slate-100 pt-2 dark:border-slate-800">
         <span class="inline-flex min-w-0 items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-300">
           <span class="material-symbols-outlined shrink-0 text-[17px] text-brand-blue dark:text-brand-blue-light" aria-hidden="true">{{ headerJourneyDetailsItem.icon }}</span>
-          <span class="truncate">{{ headerJourneyDetailsItem.label }}</span>
+          <span class="wrap-anywhere">{{ headerJourneyDetailsItem.label }}</span>
         </span>
         <button
           type="button"
           class="ml-auto inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl px-2 text-xs font-bold text-brand-blue transition hover:bg-brand-blue/10 dark:text-brand-blue-light dark:hover:bg-brand-blue/100/10 sm:min-h-8 sm:px-1"
-          @click="changeTab('details')"
+          @click="changeTab(currentTab === 'details' ? 'timeline' : 'details')"
         >
-          {{ headerJourneyDetailsItem.action }}
+          {{ currentTab === 'details' ? 'View timeline' : headerJourneyDetailsItem.action }}
           <span class="material-symbols-outlined text-[17px]" aria-hidden="true">chevron_right</span>
         </button>
       </div>
-    </PageHeader>
+    </header>
 
     <ServiceAlertList
       :alerts="serviceAlerts"
@@ -97,27 +142,13 @@
       compact
     />
 
-    <section class="ui-panel">
-      <TabBar :key="$route.path" :tabs="tabs" :model-value="currentTab" :storage-key="`journey:${$route.path}`" @update:model-value="changeTab" />
+    <section ref="journeyPanel" class="ui-panel">
+      <div class="sticky top-0 z-20 flow-root rounded-t-2xl border-b border-(--ui-divider) bg-(--ui-panel) pb-1">
+        <TabBar :key="$route.path" :tabs="tabs" :model-value="currentTab" :storage-key="`journey:${$route.path}`" @update:model-value="changeTab" />
+      </div>
 
       <Transition name="ui-fade" @leave="(_, remove) => remove()">
-      <div v-if="currentTab === 'timeline'" key="timeline" class="xl:grid xl:grid-cols-[15rem_minmax(0,1fr)]">
-        <aside class="hidden border-b border-slate-100 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/30 xl:block">
-          <p class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Journey overview</p>
-          <div class="mt-3 border-t border-slate-200 pt-3 dark:border-slate-700">
-            <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Journey information</p>
-            <p class="mt-1 text-sm font-bold" :class="journeyStatus.classes">{{ journeyStatus.label }}</p>
-          </div>
-          <div v-if="overviewJourneyPoint" class="mt-3 border-t border-slate-200 pt-3 dark:border-slate-700">
-            <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">{{ nextJourneyPoint ? 'Next stop' : 'First stop' }}</p>
-            <p class="mt-1 text-sm font-bold text-slate-950 dark:text-slate-100">{{ overviewJourneyPoint.stop.PrimaryName }}</p>
-            <p class="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
-              {{ pointTime(overviewJourneyPoint).display }}
-              <template v-if="overviewJourneyPoint.platform"> · Platform {{ overviewJourneyPoint.platform }}</template>
-            </p>
-          </div>
-        </aside>
-
+      <div v-if="currentTab === 'timeline'" key="timeline">
         <div class="px-3 py-2 sm:p-5">
           <button
             v-if="hasHiddenStops"
@@ -136,7 +167,7 @@
             class="mb-2 min-h-11 rounded-xl px-3 text-sm font-bold text-brand-blue hover:bg-brand-blue/10 dark:text-brand-blue-light"
             @click="jumpToNextStop"
           >
-            Jump to next stop
+            {{ progress.atStop ? 'Jump to current stop' : 'Jump to next stop' }}
           </button>
 
           <ol id="journey-stop-timeline" class="relative space-y-0">
@@ -149,31 +180,32 @@
               v-if="showStop(index)"
               :id="point === nextJourneyPoint ? 'journey-next-stop' : undefined"
               :tabindex="point === nextJourneyPoint ? -1 : undefined"
-              class="relative grid min-h-11 scroll-mt-4 grid-cols-[1.25rem_minmax(0,1fr)_auto] gap-x-2 py-2 sm:grid-cols-[1.5rem_minmax(0,1fr)_auto] sm:gap-x-3 sm:py-3"
-              :class="{'journey-previous-stop': !point.active}"
+              class="relative grid min-h-11 scroll-mt-20 sm:after:absolute sm:after:inset-x-0 sm:after:bottom-0 sm:after:ml-9 sm:after:h-px sm:after:bg-(--ui-divider) grid-cols-[1.25rem_minmax(0,1fr)_auto] gap-x-2 py-2.5 sm:grid-cols-[1.5rem_minmax(0,1fr)_auto] sm:gap-x-3 sm:py-3"
+              :class="{'journey-previous-stop': !point.active, 'rounded-xl bg-(--ui-subtle)': point === nextJourneyPoint}"
+              :aria-current="point === nextJourneyPoint ? 'step' : undefined"
             >
-              <div class="relative flex justify-center" :class="{'opacity-65': !point.active}">
+              <div class="relative flex justify-center" :class="{'opacity-65': !point.active, 'row-span-2': formationChanges[index]}">
                 <span
-                  class="absolute top-4 h-[calc(100%+0.5rem)] w-px bg-slate-200 sm:top-7 sm:h-full"
+                  class="absolute top-2.5 h-[calc(100%+1.25rem)] w-0.5 bg-(--brand-blue)/40 sm:h-[calc(100%+1.5rem)]"
                   v-if="index < journeyPoints.length - 1"
                 ></span>
                 <span
-                  class="relative z-10 mt-1 flex h-3.5 w-3.5 items-center justify-center rounded-full border-2 border-white shadow-sm transition-colors duration-(--motion-feedback) sm:h-4 sm:w-4"
-                  :class="point === nextJourneyPoint ? 'bg-brand-blue ring-2 ring-brand-blue/40' : point.active ? 'bg-brand-blue' : 'bg-slate-300'"
+                  class="relative mt-1 size-3 rounded-full border-[2.5px] transition-colors"
+                  :class="point === nextJourneyPoint ? 'border-brand-blue bg-brand-blue ring-4 ring-brand-blue/20' : point.active ? 'border-(--brand-blue) bg-(--ui-panel)' : 'border-(--ui-soft) bg-(--ui-panel)'"
                 ></span>
               </div>
 
-              <div class="min-w-0 max-sm:relative" :class="{'opacity-65': !point.active}">
+              <div class="min-w-0 max-sm:relative">
                 <router-link
                   :to="{'name': 'stops/view', params: {'id': point.stop.PrimaryIdentifier}}"
-                  class="block wrap-break-word text-[15px] font-bold leading-tight text-slate-950 max-sm:after:absolute max-sm:after:-inset-y-2 max-sm:after:inset-x-0 dark:text-slate-100 sm:text-base"
-                  :class="{'text-slate-600': !point.active}"
+                  class="block scroll-mt-20 scroll-mb-24 wrap-anywhere text-[15px] font-bold leading-tight max-sm:after:absolute max-sm:after:-inset-y-2 max-sm:after:inset-x-0 sm:text-base"
+                  :class="point.active ? 'text-(--ui-text)' : 'text-(--ui-muted)'"
                 >
                   {{ point.stop.PrimaryName }}
                 </router-link>
-                <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs font-semibold text-slate-500">
+                <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs font-medium text-(--ui-muted) empty:hidden">
                   <Transition name="ui-fade" @leave="(_, remove) => remove()">
-                    <span v-if="point === nextJourneyPoint" class="rounded-md bg-brand-blue/10 px-1.5 py-0.5 text-brand-blue dark:text-brand-blue-light">Next stop</span>
+                    <span v-if="point === nextJourneyPoint" class="rounded-md bg-brand-blue/10 px-1.5 py-0.5 text-brand-blue dark:text-brand-blue-light">{{ progressLabel }}</span>
                   </Transition>
                   <span
                     v-if="stopServiceAlerts[point.stop.PrimaryIdentifier]?.closed"
@@ -183,9 +215,9 @@
                   </span>
                   <span
                     v-if="point.platform"
-                    class="inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                    class="inline-flex items-center gap-1 tabular-nums"
                   >
-                    {{ point.platformType === 'ACTUAL' ? 'Platform' : 'Est. platform' }} {{ point.platform }}
+                    {{ point.platformType === 'ACTUAL' ? 'Platform' : 'Est. platform' }} <strong class="text-(--ui-text) wrap-anywhere">{{ point.platform }}</strong>
                   </span>
                   <span
                     v-if="point.activity?.length == 1"
@@ -206,7 +238,7 @@
                     class="inline-flex items-center gap-1 rounded-md bg-brand-blue/10 px-1.5 py-0.5 text-brand-blue dark:bg-brand-blue/100/10 dark:text-brand-blue-light"
                     :title="`Doors open on the ${doorSideByStop[point.stop.PrimaryIdentifier].toLowerCase()} side`"
                   >
-                    <span class="material-symbols-outlined text-[14px]">door_open</span>
+                    <span class="material-symbols-outlined text-[14px]" aria-hidden="true">door_open</span>
                     Doors {{ doorSideByStop[point.stop.PrimaryIdentifier] }}
                   </span>
                 </div>
@@ -221,7 +253,7 @@
                 </div>
               </div>
 
-              <div class="min-w-[4.75rem] text-right">
+              <div class="min-w-14 text-right tabular-nums">
                 <div
                   v-if="pointCancelled(point)"
                   class="inline-flex rounded-md bg-red-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white"
@@ -236,12 +268,12 @@
                     --:--
                   </div>
                   <template v-else>
-                    <div class="flex items-baseline justify-end gap-1.5 whitespace-nowrap leading-tight tabular-nums">
+                    <div class="flex flex-col-reverse items-end justify-end gap-0.5 whitespace-nowrap leading-tight sm:flex-row sm:items-baseline sm:gap-2">
                       <span v-if="timelineTimes[index].changed" class="text-xs text-slate-600 dark:text-slate-300">
                         <span class="sr-only">Scheduled {{ timelineTimes[index].scheduled }}</span>
                         <s aria-hidden="true">{{ timelineTimes[index].scheduled }}</s>
                       </span>
-                      <span class="text-[15px] font-bold" :class="timelineTimes[index].colour" :title="timelineTimes[index].label">
+                      <span class="text-base font-bold sm:text-lg" :class="timelineTimes[index].colour" :title="timelineTimes[index].label">
                         <span class="sr-only">{{ timelineTimes[index].label }} {{ timelineTimes[index].display }}</span>
                         <span aria-hidden="true">{{ timelineTimes[index].display }}</span>
                       </span>
@@ -251,6 +283,19 @@
 
                 <div class="mt-0.5 whitespace-nowrap text-xs text-slate-600 tabular-nums dark:text-slate-300" v-if="timelineTimes[index].arrivalSummary">
                   {{ timelineTimes[index].arrivalSummary }}
+                </div>
+              </div>
+              <div
+                v-if="formationChanges[index]"
+                class="col-span-2 col-start-2 mt-2 flex items-start gap-2 rounded-xl bg-brand-blue/10 px-3 py-2 text-xs text-(--ui-text)"
+              >
+                <span class="material-symbols-outlined text-[18px] text-brand-blue dark:text-brand-blue-light" aria-hidden="true">{{ formationChanges[index].icon }}</span>
+                <div class="min-w-0 wrap-anywhere">
+                  <div class="flex flex-wrap items-baseline gap-x-2">
+                    <strong>{{ formationChanges[index].title }}</strong>
+                    <span class="tabular-nums">{{ formationChanges[index].coaches }}</span>
+                  </div>
+                  <p v-if="formationChanges[index].detail" class="mt-0.5 text-slate-600 dark:text-slate-300">{{ formationChanges[index].detail }}</p>
                 </div>
               </div>
             </div>
@@ -280,33 +325,12 @@
           </p>
         </section>
 
-        <section
-          v-if="hasRailFacilities"
-          class="rounded-xl border border-slate-100 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/60"
-        >
-          <div class="mb-3 flex items-start justify-between gap-3">
-            <div>
-              <h2 class="text-sm font-bold text-slate-950 dark:text-slate-100">Facilities</h2>
-              <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Onboard amenities and accessibility information.</p>
-            </div>
-            <span class="material-symbols-outlined text-[22px] text-brand-blue dark:text-brand-blue-light">chair</span>
-          </div>
+        <section v-if="hasRailFacilities">
+          <h2 class="mb-3 text-sm font-bold text-(--ui-text)">Onboard facilities</h2>
           <DetailedInformationRail :journey="journey" :show-train-layout="false" />
         </section>
 
-        <section
-          v-if="hasTrainFormation"
-          class="rounded-xl border border-slate-100 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/60"
-        >
-          <div class="mb-3 flex items-start justify-between gap-3">
-            <div>
-              <h2 class="text-sm font-bold text-slate-950 dark:text-slate-100">Train formation</h2>
-              <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Coach layout, facilities by carriage, and occupancy.</p>
-            </div>
-            <span class="material-symbols-outlined text-[22px] text-brand-blue dark:text-brand-blue-light">train</span>
-          </div>
-          <DetailedInformationRail :journey="journey" :show-facilities="false" />
-        </section>
+        <DetailedInformationRail v-if="hasTrainFormation" :journey="journey" :show-facilities="false" />
 
         <section
           v-if="hasOccupancyDetails"
@@ -330,46 +354,51 @@
         </section>
 
         <section v-if="hasDetailedRailDetails" class="space-y-3">
-          <article
-            v-for="(train, index) in detailedRailTrains"
-            v-bind:key="train.ID || index"
-            class="rounded-xl border border-slate-100 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/60"
-          >
-            <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0">
-                <p class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                  {{ detailedRailTrains.length > 1 ? `Train ${index + 1}` : 'Train' }}
-                </p>
-                <h2 class="mt-1 text-sm font-bold text-slate-950 dark:text-slate-100">
-                  {{ train.VehicleTypeName || train.VehicleType || 'Vehicle details' }}
-                </h2>
+          <div v-for="allocation in detailedRailAllocationGroups" :key="allocation.key" class="space-y-3">
+            <p v-if="allocation.label" class="border-t border-(--ui-divider) pt-4 text-sm font-semibold tabular-nums text-(--ui-text)">
+              {{ allocation.label }}
+            </p>
+            <article
+              v-for="(train, index) in allocation.trains"
+              v-bind:key="`${allocation.key}-${train.ID || 'train'}-${index}`"
+              class="border-t border-(--ui-divider) pt-4"
+            >
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                    {{ allocation.trains.length > 1 ? `Train ${index + 1}` : 'Train' }}
+                  </p>
+                  <h2 class="mt-1 text-sm font-bold text-slate-950 dark:text-slate-100">
+                    {{ train.VehicleTypeName || train.VehicleType || 'Vehicle details' }}
+                  </h2>
+                </div>
+                <span v-if="train.ID" class="shrink-0 rounded-full bg-white px-2 py-1 text-xs font-bold text-slate-600 dark:bg-slate-900 dark:text-slate-300">
+                  {{ train.ID }}
+                </span>
               </div>
-              <span v-if="train.ID" class="shrink-0 rounded-full bg-white px-2 py-1 text-xs font-bold text-slate-600 dark:bg-slate-900 dark:text-slate-300">
-                {{ train.ID }}
-              </span>
-            </div>
-            <dl class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-              <div
-                v-for="detail in trainDetailItems(train)"
-                v-bind:key="detail.label"
-                class="rounded-xl bg-white p-3 dark:bg-slate-900"
-              >
-                <dt class="font-semibold text-slate-500 dark:text-slate-400">{{ detail.label }}</dt>
-                <dd class="mt-1 font-bold text-slate-950 dark:text-slate-100">{{ detail.value }}</dd>
-              </div>
-            </dl>
-          </article>
+              <dl class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+                <div
+                  v-for="detail in trainDetailItems(train)"
+                  v-bind:key="detail.label"
+                  class="rounded-xl bg-(--ui-subtle) p-3"
+                >
+                  <dt class="font-semibold text-slate-500 dark:text-slate-400">{{ detail.label }}</dt>
+                  <dd class="mt-1 font-bold text-slate-950 dark:text-slate-100">{{ detail.value }}</dd>
+                </div>
+              </dl>
+            </article>
+          </div>
 
           <article
             v-if="railServiceDetailItems.length > 0"
-            class="rounded-xl border border-slate-100 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/60"
+            class="border-t border-(--ui-divider) pt-4"
           >
             <h2 class="text-sm font-bold text-slate-950 dark:text-slate-100">Onboard service</h2>
             <dl class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
               <div
                 v-for="detail in railServiceDetailItems"
                 v-bind:key="detail.label"
-                class="rounded-xl bg-white p-3 dark:bg-slate-900"
+                class="rounded-xl bg-(--ui-subtle) p-3"
               >
                 <dt class="font-semibold text-slate-500 dark:text-slate-400">{{ detail.label }}</dt>
                 <dd class="mt-1 font-bold text-slate-950 dark:text-slate-100">{{ detail.value }}</dd>
@@ -380,7 +409,7 @@
 
         <section
           v-if="vehicleDetailItems.length"
-          class="rounded-xl border border-slate-100 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/60"
+          class="border-t border-(--ui-divider) pt-4"
         >
           <div class="flex items-center justify-between gap-3">
             <h2 class="text-sm font-bold text-slate-950 dark:text-slate-100">Vehicle details</h2>
@@ -390,7 +419,7 @@
             <div
               v-for="detail in vehicleDetailItems"
               :key="detail.label"
-              class="min-w-0 rounded-xl bg-white p-3 dark:bg-slate-900"
+              class="min-w-0 rounded-xl bg-(--ui-subtle) p-3"
             >
               <dt class="font-semibold text-slate-500 dark:text-slate-400">{{ detail.label }}</dt>
               <dd class="mt-1 wrap-break-word font-bold text-slate-950 dark:text-slate-100">{{ detail.value }}</dd>
@@ -398,7 +427,7 @@
           </dl>
         </section>
 
-        <section v-if="!hasOccupancyDetails && !hasDetailedRailDetails && !vehicleDetailItems.length" class="rounded-xl bg-amber-50 px-3 py-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+        <section v-if="!hasRailFacilities && !hasOccupancyDetails && !hasDetailedRailDetails && !vehicleDetailItems.length" class="rounded-xl bg-amber-50 px-3 py-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
           No extra journey details are available.
         </section>
       </div>
@@ -471,6 +500,9 @@
 </template>
 
 <script>
+import { liveProgress } from './liveProgress.mjs'
+import { groupRailAllocations } from '@/railAllocations.mjs'
+import { railFormationChanges } from './formationChanges.mjs'
 import ServiceIcon from '@/components/ServiceIcon.vue'
 import AccessibilityInformation from '@/components/AccessibilityInformation.vue'
 import Alert from "@/components/Alert.vue"
@@ -481,7 +513,6 @@ import EntityActionButtons from '@/components/EntityActionButtons.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import IconButton from '@/components/IconButton.vue'
 import LoadingState from '@/components/LoadingState.vue'
-import PageHeader from '@/components/PageHeader.vue'
 import TabBar from '@/components/TabBar.vue'
 import ServiceAlertList from '@/components/ServiceAlertList.vue'
 import axios from "axios"
@@ -499,7 +530,7 @@ export default {
     return {
       utils: Utils,
       journey: null,
-      journeyPoints: null,
+      journeyPoints: [],
 
       serviceAlerts: [],
 
@@ -562,7 +593,6 @@ export default {
     ErrorState,
     IconButton,
     LoadingState,
-    PageHeader,
     TabBar,
     ServiceAlertList
   },
@@ -579,16 +609,6 @@ export default {
       const destination = this.journeyTitle
 
       return origin && destination ? `${origin} → ${destination}` : destination
-    },
-    journeySubtitle() {
-      const origin = this.journeyPoints?.[0]?.stop?.PrimaryName
-      const destination = this.journeyPoints?.[this.journeyPoints.length - 1]?.stop?.PrimaryName
-
-      if (origin && destination) {
-        return `${origin} to ${destination}`
-      }
-
-      return 'Live journey information'
     },
     journeyStatus() {
       if (this.journey?.RealtimeJourney?.Cancelled) {
@@ -616,11 +636,13 @@ export default {
       const date = Array.isArray(this.$route.query.date) ? this.$route.query.date[0] : this.$route.query.date
       return /^\d{4}-\d{2}-\d{2}$/.test(date || '') && DateTime.fromISO(date).isValid ? date : null
     },
-    journeyServiceDateLabel() {
+    journeyServiceDate() {
       const runDate = this.journey?.RealtimeJourney?.JourneyRunDate?.slice(0, 10)
       const departure = DateTime.fromISO(this.journey?.DepartureTime || '', { zone: this.journey?.DepartureTimezone || 'UTC' })
-      const date = this.requestedServiceDate || (runDate >= '1900-01-01' ? runDate : null) || (departure.year >= 1900 ? departure.toISODate() : null)
-      return date ? DateTime.fromISO(date).toFormat('ccc d LLL yyyy') : ''
+      return this.requestedServiceDate || (runDate >= '1900-01-01' ? runDate : null) || (departure.year >= 1900 ? departure.toISODate() : null)
+    },
+    journeyServiceDateLabel() {
+      return this.journeyServiceDate ? DateTime.fromISO(this.journeyServiceDate).toFormat('ccc d LLL yyyy') : ''
     },
     journeyResourceKey() {
       return cacheKeys.journey(this.$route.params.id, this.requestedServiceDate)
@@ -628,8 +650,7 @@ export default {
     realtimeStale() {
       return Boolean(
         this.journey?.RealtimeJourney &&
-        this.journeyUpdatedAt &&
-        this.currentTime - this.journeyUpdatedAt.getTime() > 2 * 60 * 1000
+        (this.journeyFromCache || (this.journeyUpdatedAt && this.currentTime - this.journeyUpdatedAt.getTime() > 2 * 60 * 1000))
       )
     },
     realtimeTooOld() {
@@ -715,6 +736,16 @@ export default {
         return (first.Position || first.AllocationSequence || 0) -
           (second.Position || second.AllocationSequence || 0)
       })
+    },
+    detailedRailAllocationGroups() {
+      return groupRailAllocations(this.detailedRailTrains, this.journey?.DepartureTimezone)
+    },
+    formationChanges() {
+      if (this.journey?.RealtimeJourney?.Cancelled || this.detailedRailInfo.ReplacementBus) return {}
+      return railFormationChanges(
+        this.detailedRailTrains, this.journeyPoints, this.journeyServiceDate,
+        this.journey?.DepartureTimezone, this.trainPassengerCarriageCount
+      )
     },
     detailedRailCarriages() {
       return this.detailedRailTrains.flatMap(train => train.Carriages || [])
@@ -811,10 +842,15 @@ export default {
         items.push({ icon: 'directions_bus', label: 'Rail replacement bus' })
       }
 
-      if (this.detailedRailPassengerCarriageCount > 0) {
+      const changeCount = Object.keys(this.formationChanges).length
+      if (changeCount) {
+        items.push({ icon: 'train', label: `${changeCount} formation change${changeCount === 1 ? '' : 's'}` })
+      } else if (this.detailedRailPassengerCarriageCount > 0) {
         items.push({
           icon: 'train',
-          label: this.formatCoachCount(this.detailedRailPassengerCarriageCount)
+          label: this.detailedRailAllocationGroups.length > 1
+            ? 'Timed train allocations'
+            : this.formatCoachCount(this.detailedRailPassengerCarriageCount)
         })
       }
 
@@ -856,13 +892,26 @@ export default {
       const [vehicleItem] = this.vehicleDetailItems
       return vehicleItem ? { icon: this.transportIcon(this.journey?.Service?.TransportType), label: vehicleItem.value, action: 'Vehicle details' } : null
     },
-    nextJourneyPoint() {
+    showLiveAge() {
       const realtime = this.journey?.RealtimeJourney
-      if (!realtime?.ActivelyTracked || !realtime.NextStopRef || realtime.Cancelled || this.realtimeTooOld) return null
-      return this.journeyPoints.find(point => point.isNextStop) || null
+      return realtime?.ActivelyTracked && !realtime.Cancelled && !this.realtimeStale && this.realtimeLastUpdatedAt
     },
-    overviewJourneyPoint() {
-      return this.nextJourneyPoint || this.journeyPoints[0]
+    progress() {
+      return liveProgress(this.journeyPoints, this.journey?.RealtimeJourney, this.realtimeStale)
+    },
+    nextJourneyPoint() {
+      return this.progress?.point
+    },
+    progressLabel() {
+      if (!this.progress?.atStop) return 'Next stop'
+      return this.journey.Service?.TransportType === 'Rail' ? 'At station' : 'At stop'
+    },
+    progressTime() {
+      const { point, atStop } = this.progress
+      if (atStop && (point.lastOne || this.pointSetdownOnly(point))) return ''
+      const time = this.pointTime(point, !atStop)
+      if (time.display === '—') return ''
+      return (atStop ? 'Departs ' : 'Arrives ') + time.display
     },
     timelineTimes() {
       return this.journeyPoints.map(point => {
@@ -1100,7 +1149,9 @@ export default {
       if (point.lastOne || this.pointCancelled(point)) return ''
       const arrival = this.pointTime(point, true)
       if (arrival.display === '—' || arrival.display === departure) return ''
-      return `${point.realtime?.TimeType === 'Historical' && arrival.isRealtime ? 'Arrived' : 'Arrives'} ${arrival.display}`
+      const arrived = (point === this.nextJourneyPoint && this.progress.atStop) ||
+        (point.realtime?.TimeType === 'Historical' && arrival.isRealtime)
+      return `${arrived ? 'Arrived' : 'Arrives'} ${arrival.display}`
     },
     mapLoaded(map) {
       this.mapboxObject = map
@@ -1492,7 +1543,12 @@ export default {
         })
     },
     changeTab(newTab) {
+      if (this.currentTab === newTab) return
       this.currentTab = newTab
+      this.$nextTick(() => {
+        const panel = this.$refs.journeyPanel
+        if (panel?.getBoundingClientRect().top < 0) panel.scrollIntoView({ block: 'start' })
+      })
     },
     showStop(index) {
       return this.journeyPoints[index]["active"] || this.expandInactiveStops
@@ -1500,7 +1556,11 @@ export default {
     toggleInactiveStops() {
       this.expandInactiveStops = !this.expandInactiveStops
     },
-    jumpToNextStop() {
+    async jumpToNextStop() {
+      if (this.currentTab !== 'timeline') {
+        this.changeTab('timeline')
+        await this.$nextTick()
+      }
       const nextStop = document.getElementById('journey-next-stop')
       if (!nextStop) return
 
