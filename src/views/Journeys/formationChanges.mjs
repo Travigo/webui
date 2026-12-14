@@ -29,14 +29,50 @@ function describeChange(before, after) {
   return null
 }
 
-export function railFormationChanges(trains, points, serviceDate, zone, coachCount) {
+function journeyPointIndex(stopRef, points) {
+  if (!stopRef) return null
+  const matches = []
+  points.forEach((point, index) => {
+    const stop = point?.stop
+    if (point?.stopRef === stopRef || [stop?.PrimaryIdentifier, ...(stop?.OtherIdentifiers || [])].includes(stopRef)) matches.push(index)
+  })
+  return matches.length === 1 ? matches[0] : null
+}
+
+export function railFormationChanges(trains, points, serviceDate, zone, coachCount, formations) {
   const changes = {}
   const windows = []
-  for (const train of trains) {
-    if (!train.ValidFrom && !train.ValidUntil) continue
-    const start = train.ValidFrom ? allocationTimestamp(train.ValidFrom, zone)?.startOf('minute').toMillis() : -Infinity
-    const end = train.ValidUntil ? allocationTimestamp(train.ValidUntil, zone)?.startOf('minute').toMillis() : Infinity
-    if (start < end) windows.push({ start, end, id: String(train.ID || '').trim(), count: coachCount(train) })
+  const sources = Array.isArray(formations) && formations.length > 0
+    ? formations.flatMap(formation => (formation.AllocationWindows || []).map(allocation => ({
+      allocation,
+      trains: formation.Trains || []
+    })))
+    : trains.flatMap(train => (train.AllocationWindows?.length ? train.AllocationWindows : [train]).map(allocation => ({
+      allocation,
+      trains: [train]
+    })))
+
+  for (const { allocation, trains: windowTrains } of sources) {
+    const validFrom = allocation.ValidFrom
+    const validUntil = allocation.ValidUntil
+    const startStopIndex = journeyPointIndex(allocation.ValidFromStopRef, points)
+    const endStopIndex = journeyPointIndex(allocation.ValidUntilStopRef, points)
+    if (!validFrom && !validUntil && startStopIndex === null && endStopIndex === null) continue
+    const startDate = validFrom ? allocationTimestamp(validFrom, zone) : null
+    const endDate = validUntil ? allocationTimestamp(validUntil, zone) : null
+    if (validFrom && !startDate && startStopIndex === null) continue
+    if (validUntil && !endDate && endStopIndex === null) continue
+    const start = validFrom ? startDate?.startOf('minute').toMillis() ?? -Infinity : -Infinity
+    const end = validUntil ? endDate?.startOf('minute').toMillis() ?? Infinity : Infinity
+    if (start < end) {
+      windows.push({
+        start,
+        end,
+        startStopIndex,
+        endStopIndex,
+        trains: windowTrains
+      })
+    }
   }
   if (windows.length < 2) return changes
 
@@ -64,9 +100,25 @@ export function railFormationChanges(trains, points, serviceDate, zone, coachCou
     // Compare just before arrival with just after departure, including changes during the dwell.
     const before = new Map()
     const after = new Map()
-    for (const { start, end, id, count } of windows) {
-      if (start < inTime && end >= inTime) before.set(id, count)
-      if (start <= outTime && end > outTime) after.set(id, count)
+    for (const window of windows) {
+      const startsBefore = window.startStopIndex !== null
+        ? window.startStopIndex < index
+        : window.start < inTime
+      const endsAfter = window.endStopIndex !== null
+        ? window.endStopIndex >= index
+        : window.end >= inTime
+      const startsAfter = window.startStopIndex !== null
+        ? window.startStopIndex <= index
+        : window.start <= outTime
+      const endsBefore = window.endStopIndex !== null
+        ? window.endStopIndex > index
+        : window.end > outTime
+      if (startsBefore && endsAfter) {
+        for (const train of window.trains) before.set(String(train.ID || '').trim(), coachCount(train))
+      }
+      if (startsAfter && endsBefore) {
+        for (const train of window.trains) after.set(String(train.ID || '').trim(), coachCount(train))
+      }
     }
     const change = describeChange(before, after)
     if (change) changes[index] = change

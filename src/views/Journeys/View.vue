@@ -94,23 +94,15 @@
       </h1>
 
       <button
-        v-if="progress"
+        v-if="progress && currentTab !== 'timeline'"
         type="button"
-        class="mb-2 block w-full rounded-xl bg-(--ui-subtle) px-3 py-2.5 text-left text-sm text-(--ui-text) transition hover:bg-brand-blue/15"
+        class="mb-1 flex min-h-11 w-full items-center gap-2 text-left text-xs font-semibold text-(--ui-muted) hover:text-brand-blue"
         @click="jumpToNextStop"
       >
-        <span class="flex items-center justify-between gap-2 text-xs font-semibold text-(--ui-muted)">
-          <span class="text-brand-blue">{{ progressLabel }}</span>
-          <span>{{ progress.reached }} of {{ progress.total }} stops reached</span>
-        </span>
-        <span class="mt-1 flex items-center gap-1.5 font-bold">
-          <span class="min-w-0 flex-1 wrap-anywhere">{{ progress.point.stop.PrimaryName }}</span>
-          <span v-if="progressTime" class="text-xs tabular-nums">{{ progressTime }}</span>
-          <span class="material-symbols-outlined text-[17px]" aria-hidden="true">arrow_downward</span>
-        </span>
-        <span class="mt-2 block h-1.5 overflow-hidden rounded-full bg-(--brand-blue)/20" aria-hidden="true">
-          <span class="block h-full rounded-full bg-brand-blue" :style="{ width: (progress.reached / progress.total * 100) + '%' }"></span>
-        </span>
+        <span class="shrink-0">{{ progressLabel }}</span>
+        <strong class="min-w-0 flex-1 wrap-anywhere text-sm text-(--ui-text)">{{ progress.point.stop.PrimaryName }}</strong>
+        <span v-if="progressTime" class="shrink-0 tabular-nums">{{ progressTime }}</span>
+        <span class="material-symbols-outlined text-[17px]" aria-hidden="true">arrow_downward</span>
       </button>
       <p
         v-if="journey.RealtimeJourney?.ActivelyTracked && journey.RealtimeJourney.VehicleLocationDescription && !progress?.atStop && !realtimeTooOld && !journey.RealtimeJourney.Cancelled"
@@ -149,26 +141,28 @@
 
       <Transition name="ui-fade" @leave="(_, remove) => remove()">
       <div v-if="currentTab === 'timeline'" key="timeline">
-        <div class="px-3 py-2 sm:p-5">
-          <button
-            v-if="hasHiddenStops"
-            @click="toggleInactiveStops()"
-            type="button"
-            :aria-expanded="expandInactiveStops"
-            aria-controls="journey-stop-timeline"
-            class="mb-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-slate-100 px-3 py-2 text-sm font-bold text-slate-600 transition hover:bg-slate-200 sm:mb-4"
-          >
-            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">{{ expandInactiveStops ? 'unfold_less' : 'history' }}</span>
-            {{ expandInactiveStops ? 'Collapse previous stops' : 'Show previous stops' }}
-          </button>
-          <button
-            v-if="hasHiddenStops && expandInactiveStops && nextJourneyPoint"
-            type="button"
-            class="mb-2 min-h-11 rounded-xl px-3 text-sm font-bold text-brand-blue hover:bg-brand-blue/10 dark:text-brand-blue-light"
-            @click="jumpToNextStop"
-          >
-            {{ progress.atStop ? 'Jump to current stop' : 'Jump to next stop' }}
-          </button>
+        <div class="px-3 pb-2 sm:px-5 sm:pb-5">
+          <div v-if="hasHiddenStops" class="flex flex-wrap items-center justify-between gap-x-2 text-xs font-semibold text-(--ui-muted)">
+            <button
+              @click="toggleInactiveStops()"
+              type="button"
+              :aria-expanded="expandInactiveStops"
+              aria-controls="journey-stop-timeline"
+              class="inline-flex min-h-11 items-center gap-1 rounded-lg hover:text-brand-blue"
+            >
+              <span class="material-symbols-outlined text-[19px]" aria-hidden="true">{{ expandInactiveStops ? 'unfold_less' : 'history' }}</span>
+              {{ expandInactiveStops ? 'Hide previous stops' : 'Show previous stops' }}
+            </button>
+            <span v-if="progress && !expandInactiveStops" class="tabular-nums">{{ progress.reached }} of {{ progress.total }} reached</span>
+            <button
+              v-else-if="progress && expandInactiveStops"
+              type="button"
+              class="min-h-11 text-brand-blue hover:underline dark:text-brand-blue-light"
+              @click="jumpToNextStop"
+            >
+              {{ progress.atStop ? 'Jump to current stop' : 'Jump to next stop' }}
+            </button>
+          </div>
 
           <ol id="journey-stop-timeline" class="relative space-y-0">
           <li
@@ -202,11 +196,9 @@
                   :class="point.active ? 'text-(--ui-text)' : 'text-(--ui-muted)'"
                 >
                   {{ point.stop.PrimaryName }}
+                  <span v-if="point === nextJourneyPoint" class="ml-1 inline-block text-xs font-semibold text-brand-blue dark:text-brand-blue-light">{{ progressLabel }}</span>
                 </router-link>
                 <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs font-medium text-(--ui-muted) empty:hidden">
-                  <Transition name="ui-fade" @leave="(_, remove) => remove()">
-                    <span v-if="point === nextJourneyPoint" class="rounded-md bg-brand-blue/10 px-1.5 py-0.5 text-brand-blue dark:text-brand-blue-light">{{ progressLabel }}</span>
-                  </Transition>
                   <span
                     v-if="stopServiceAlerts[point.stop.PrimaryIdentifier]?.closed"
                     class="rounded-md bg-red-600 px-1.5 py-0.5 text-white"
@@ -221,7 +213,7 @@
                   </span>
                   <span
                     v-if="point.activity?.length == 1"
-                    class="inline-flex items-center gap-1 rounded-md bg-brand-blue/10 px-1.5 py-0.5 text-brand-blue dark:bg-brand-blue/100/10 dark:text-brand-blue-light"
+                    class="inline-flex items-center gap-1"
                   >
                     {{ point.activity[0] }} only
                   </span>
@@ -235,7 +227,7 @@
                   </span>
                   <span
                     v-else-if="doorSideByStop[point.stop.PrimaryIdentifier]"
-                    class="inline-flex items-center gap-1 rounded-md bg-brand-blue/10 px-1.5 py-0.5 text-brand-blue dark:bg-brand-blue/100/10 dark:text-brand-blue-light"
+                    class="inline-flex items-center gap-1"
                     :title="`Doors open on the ${doorSideByStop[point.stop.PrimaryIdentifier].toLowerCase()} side`"
                   >
                     <span class="material-symbols-outlined text-[14px]" aria-hidden="true">door_open</span>
@@ -738,13 +730,13 @@ export default {
       })
     },
     detailedRailAllocationGroups() {
-      return groupRailAllocations(this.detailedRailTrains, this.journey?.DepartureTimezone)
+      return groupRailAllocations(this.detailedRailTrains, this.journey?.DepartureTimezone, this.journey, this.detailedRailInfo.Formations)
     },
     formationChanges() {
       if (this.journey?.RealtimeJourney?.Cancelled || this.detailedRailInfo.ReplacementBus) return {}
       return railFormationChanges(
         this.detailedRailTrains, this.journeyPoints, this.journeyServiceDate,
-        this.journey?.DepartureTimezone, this.trainPassengerCarriageCount
+        this.journey?.DepartureTimezone, this.trainPassengerCarriageCount, this.detailedRailInfo.Formations
       )
     },
     detailedRailCarriages() {
@@ -1429,6 +1421,7 @@ export default {
 
         if (element.OriginStop == null) {
           journeyPoints.push({
+            stopRef: element.OriginStopRef,
             stop: {
               "PrimaryIdentifier": element.OriginStopRef,
               "PrimaryName": "UNKNOWN STOP",
@@ -1449,6 +1442,7 @@ export default {
         }
 
         journeyPoints.push({
+          stopRef: element.OriginStopRef,
           stop: element.OriginStop,
           datasource: element.OriginStop.DataSource,
           location: element.OriginStop.Location.coordinates,
@@ -1481,6 +1475,7 @@ export default {
           }
 
           journeyPoints.push({
+            stopRef: element.DestinationStopRef,
             stop: element.DestinationStop,
             datasource: element.DestinationStop.DataSource,
             arrivalTime: destinationArrivalTime,

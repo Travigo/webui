@@ -113,7 +113,7 @@ export default {
       return this.allocationSections.filter(group => group.trains.some(train => train.Carriages?.length))
     },
     allocationSections() {
-      return groupRailAllocations(this.trains, this.journey?.DepartureTimezone)
+      return groupRailAllocations(this.trains, this.journey?.DepartureTimezone, this.journey, this.railInfo.Formations)
     },
     facilityChips() {
       return this.facilitySections.filter(facility => facility.available)
