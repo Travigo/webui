@@ -19,96 +19,67 @@
   </div>
 
   <div v-else-if="service" class="ui-page ui-page-stack">
-    <PageHeader :title="serviceTitle" :subtitle="serviceDescription">
-      <template #meta>
-        <div class="mb-2 flex flex-wrap items-center gap-2">
-          <ServiceIcon
-            class="h-9 rounded-lg px-3 text-base font-bold shadow-sm"
-            style="line-height: 36px"
-            :service="service"
-            :short="false"
-          />
-          <span class="inline-flex items-center gap-1 rounded-full bg-white/80 px-2.5 py-1 text-xs font-bold text-slate-600 dark:bg-slate-900/80 dark:text-slate-300">
-            <span class="material-symbols-outlined text-[17px]">{{ transportIcon }}</span>
-            {{ serviceKindLabel }}
-          </span>
-        </div>
-      </template>
-    </PageHeader>
+    <header class="ui-panel flex flex-wrap items-center gap-3 p-4 sm:gap-5 sm:p-6">
+      <ServiceIcon
+        v-if="service.BrandIcon || service.ServiceName"
+        :key="serviceId"
+        :service="service"
+        :short="service.BrandDisplayMode === 'short' && !!service.BrandIcon"
+        class="grid! min-h-14 max-w-full items-center rounded-xl px-3 py-2 text-xl font-bold shadow-sm [overflow-wrap:anywhere]"
+      />
+      <div class="min-w-0 flex-[1_1_10rem] [overflow-wrap:anywhere]">
+        <p class="ui-eyebrow flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">{{ transportIcon }}</span>
+          {{ serviceKindLabel }}
+        </p>
+        <h1 class="ui-page-title my-1 text-balance">{{ service.PrimaryName || serviceTitle }}</h1>
+        <router-link v-if="operatorRoute" :to="operatorRoute" class="inline-flex items-center text-sm font-bold text-brand-blue hover:underline">
+          {{ operatorName }}
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_right</span>
+        </router-link>
+        <p v-else class="ui-body">{{ operatorName }}</p>
+      </div>
+    </header>
 
     <section class="ui-panel">
-      <div class="ui-panel-header ui-panel-header--stacked">
-        <h2 class="ui-section-title">At a glance</h2>
-        <p class="ui-body mt-1">The useful details for identifying this service.</p>
-      </div>
-
-      <dl class="grid divide-y divide-slate-100 dark:divide-slate-800 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-        <div class="p-4 sm:p-5">
-          <dt class="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-            <span class="material-symbols-outlined text-[18px]">business</span>
-            Operator
-          </dt>
-          <dd class="mt-2">
-            <router-link v-if="operatorRoute" :to="operatorRoute" class="inline-flex min-h-11 items-center gap-1 text-base font-bold text-brand-blue hover:text-brand-blue-dark dark:text-brand-blue-light">
-              {{ operatorName }}
-              <span class="material-symbols-outlined text-[19px]">chevron_right</span>
-            </router-link>
-            <span v-else class="text-base font-bold text-slate-950 dark:text-slate-100">{{ operatorName }}</span>
-          </dd>
+      <TabBar :tabs="tabs" :model-value="currentTab" :persist="false" @update:model-value="changeTab" />
+      <ServicePerformance
+        v-show="currentTab !== 'details'"
+        :key="serviceId"
+        :service-id="serviceId"
+        :show-runs="currentTab === 'runs'"
+      />
+      <dl v-if="currentTab === 'details'" class="grid gap-5 p-4 text-sm sm:grid-cols-2 sm:p-6">
+        <div v-if="service.ServiceName">
+          <dt class="ui-meta">Service name</dt>
+          <dd class="ui-row-title mt-1 [overflow-wrap:anywhere]">{{ service.ServiceName }}</dd>
         </div>
-
-        <div class="p-4 sm:p-5">
-          <dt class="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-            <span class="material-symbols-outlined text-[18px]">{{ transportIcon }}</span>
-            Mode
-          </dt>
-          <dd class="mt-2 text-base font-bold text-slate-950 dark:text-slate-100">{{ serviceKindLabel }}</dd>
+        <div v-if="publicName">
+          <dt class="ui-meta">Route name</dt>
+          <dd class="ui-row-title mt-1 [overflow-wrap:anywhere]">{{ publicName }}</dd>
         </div>
-
-        <div v-if="publicName" class="border-t border-slate-100 p-4 dark:border-slate-800 sm:col-span-2 sm:p-5">
-          <dt class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Route name</dt>
-          <dd class="mt-2 text-base font-bold text-slate-950 dark:text-slate-100">{{ publicName }}</dd>
-        </div>
-      </dl>
-    </section>
-
-    <RealtimeJourneyCoverage :service-id="service.PrimaryIdentifier || $route.params.id" />
-
-    <section v-if="hasBranding" class="ui-panel">
-      <div class="ui-panel-header ui-panel-header--stacked">
-        <h2 class="ui-section-title">How to recognise it</h2>
-        <p class="ui-body mt-1">Colours and route badge used across Travigo.</p>
-      </div>
-      <div class="flex items-center gap-4 p-4 sm:p-5">
-        <ServiceIcon class="h-14 min-w-16 rounded-xl px-3 text-xl font-bold shadow-sm" style="line-height: 56px" :service="service" :short="false" />
-        <div class="min-w-0 flex-1">
-          <p class="font-bold text-slate-950 dark:text-slate-100">{{ serviceTitle }}</p>
-          <div class="mt-2 flex gap-2">
-            <span v-if="service.BrandColour" class="h-5 w-12 rounded-full border border-black/10" :style="{ backgroundColor: service.BrandColour }" title="Primary service colour"></span>
-            <span v-if="service.SecondaryBrandColour" class="h-5 w-12 rounded-full border border-black/10" :style="{ backgroundColor: service.SecondaryBrandColour }" title="Secondary service colour"></span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <details class="ui-panel">
-      <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-3 px-4 py-3 text-sm font-bold text-slate-700 dark:text-slate-200 sm:px-5">
-        Technical details
-        <span class="material-symbols-outlined text-[20px] text-slate-400">expand_more</span>
-      </summary>
-      <dl class="grid gap-3 border-t border-slate-100 p-4 text-sm dark:border-slate-800 sm:grid-cols-2 sm:p-5">
         <div>
-          <dt class="font-semibold text-slate-500 dark:text-slate-400">Service identifier</dt>
-          <dd class="mt-1 break-all font-bold text-slate-950 dark:text-slate-100">{{ service.PrimaryIdentifier || $route.params.id }}</dd>
+          <dt class="ui-meta">Service identifier</dt>
+          <dd class="ui-row-title mt-1 break-all">{{ serviceId }}</dd>
         </div>
         <div v-if="service.BrandDisplayMode">
-          <dt class="font-semibold text-slate-500 dark:text-slate-400">Badge display</dt>
-          <dd class="mt-1 font-bold capitalize text-slate-950 dark:text-slate-100">{{ service.BrandDisplayMode }}</dd>
+          <dt class="ui-meta">Badge display</dt>
+          <dd class="ui-row-title mt-1 capitalize">{{ service.BrandDisplayMode }}</dd>
+        </div>
+        <div v-if="service.BrandColour || service.SecondaryBrandColour">
+          <dt class="ui-meta">Service colours</dt>
+          <dd class="mt-2 flex flex-wrap gap-4">
+            <span v-for="colour in brandColours" :key="colour" class="ui-row-title flex items-center gap-2">
+              <span class="size-5 rounded-full border border-slate-400/40" :style="{ backgroundColor: colour }"></span>
+              {{ colour }}
+            </span>
+          </dd>
         </div>
       </dl>
-    </details>
+    </section>
 
-    <DatasourceAttributes :datasources="utils.getDatasources(service)" />
+    <RealtimeJourneyCoverage v-show="currentTab === 'performance'" :service-id="serviceId" />
+    <DatasourceAttributes v-if="currentTab === 'details'" :datasources="utils.getDatasources(service)" />
   </div>
 </template>
 
@@ -117,7 +88,8 @@ import ServiceIcon from '@/components/ServiceIcon.vue'
 import DatasourceAttributes from '@/components/DatasourceAttributes.vue'
 import LoadingState from '@/components/LoadingState.vue'
 import ErrorState from '@/components/ErrorState.vue'
-import PageHeader from '@/components/PageHeader.vue'
+import TabBar from '@/components/TabBar.vue'
+import ServicePerformance from './ServicePerformance.vue'
 import RealtimeJourneyCoverage from '@/components/RealtimeJourneyCoverage.vue'
 import axios from 'axios'
 import API from '@/API'
@@ -130,12 +102,19 @@ export default {
     DatasourceAttributes,
     LoadingState,
     ErrorState,
-    PageHeader,
+    TabBar,
+    ServicePerformance,
     RealtimeJourneyCoverage
   },
   data() {
     return {
       utils: Utils,
+      request: null,
+      tabs: [
+        { id: 'details', name: 'Details' },
+        { id: 'performance', name: 'Punctuality' },
+        { id: 'runs', name: 'Recent runs' }
+      ],
       service: undefined,
       operator: undefined,
       loadingService: true,
@@ -151,8 +130,15 @@ export default {
       const name = this.service?.PrimaryName
       return name && name !== this.serviceTitle ? name : ''
     },
-    serviceDescription() {
-      return `${this.operatorName} · ${this.serviceKindLabel}`
+    brandColours() {
+      return [...new Set([this.service.BrandColour, this.service.SecondaryBrandColour].filter(Boolean)
+        .map(colour => /^(?:[a-f0-9]{3}|[a-f0-9]{6})$/i.test(colour) ? '#' + colour : colour))]
+    },
+    serviceId() {
+      return this.service.PrimaryIdentifier || this.$route.params.id
+    },
+    currentTab() {
+      return this.tabs.find(tab => tab.id === this.$route.query.tab)?.id || this.tabs[0].id
     },
     serviceKindLabel() {
       const type = this.service?.TransportType
@@ -180,44 +166,53 @@ export default {
         Ferry: 'directions_boat',
         Air: 'flight'
       }[this.service?.TransportType] || 'route'
-    },
-    hasBranding() {
-      return Boolean(this.service?.BrandColour || this.service?.SecondaryBrandColour || this.service?.ServiceName)
     }
   },
-  methods: {
-    async getService() {
-      this.loadingService = true
-      this.error = undefined
-      this.serviceNotFound = false
-
-      try {
-        const response = await axios.get(`${API.URL}/core/services/${this.$route.params.id}`, { params: { view: 'web' } })
-        this.service = response.data
-        await this.getOperator()
-      } catch (error) {
-        console.log(error)
-        this.error = error
-        this.serviceNotFound = error.response?.status === 404
-      } finally {
-        this.loadingService = false
-      }
-    },
-    async getOperator() {
-      if (!this.operatorId || this.service?.Operator?.PrimaryName) {
-        return
-      }
-
-      try {
-        const response = await axios.get(`${API.URL}/core/operators/${this.operatorId}`, { params: { view: 'web' } })
-        this.operator = response.data
-      } catch (error) {
-        console.log(error)
-      }
+  watch: {
+    '$route.params.id'() {
+      if (this.$route.name === 'services/view') this.getService()
     }
   },
   mounted() {
     this.getService()
+  },
+  beforeUnmount() {
+    this.request?.abort()
+  },
+  methods: {
+    changeTab(tab) {
+      this.$router.push({ query: { ...this.$route.query, tab } })
+    },
+    async getService() {
+      this.request?.abort()
+      const request = new AbortController()
+      this.request = request
+      this.service = undefined
+      this.operator = undefined
+      this.loadingService = true
+      this.error = undefined
+      this.serviceNotFound = false
+      const options = { params: { view: 'web' }, signal: request.signal }
+      try {
+        const response = await axios.get(`${API.URL}/core/services/${this.$route.params.id}`, options)
+        if (request.signal.aborted) return
+        this.service = response.data
+      } catch (error) {
+        if (request.signal.aborted) return
+        this.error = error
+        this.serviceNotFound = error.response?.status === 404
+      } finally {
+        if (!request.signal.aborted) this.loadingService = false
+      }
+      if (this.operatorId && !this.service.Operator?.PrimaryName) {
+        try {
+          const response = await axios.get(`${API.URL}/core/operators/${this.operatorId}`, options)
+          if (!request.signal.aborted) this.operator = response.data
+        } catch {
+          // The service can still display its own operator name.
+        }
+      }
+    }
   }
 }
 </script>
