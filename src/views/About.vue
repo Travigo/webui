@@ -29,7 +29,7 @@
       </div>
     </Panel>
 
-    <Panel title="Why Travigo exists" subtitle="A personal project by Aaron Claydon." icon="hub" padded>
+    <Panel title="Why Travigo exists" subtitle="" icon="hub" padded>
       <div class="max-w-3xl space-y-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300 sm:text-base">
         <p>
           Public transport information can be spread across many different tools. Travigo brings it into one place to make networks easier to explore and journeys easier to follow.
