@@ -22,7 +22,7 @@
 
     <component
       :is="featuredSavedJourney.identifier ? 'router-link' : 'div'"
-      v-else-if="featuredSavedJourney"
+      v-else-if="auth0.isAuthenticated && featuredSavedJourney"
       v-bind="featuredSavedJourney.identifier ? { to: { name: 'journeys/view', params: { id: featuredSavedJourney.identifier } } } : {}"
       class="ui-panel group block overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
     >
@@ -80,7 +80,7 @@
 
     <section class="ui-page-stack" aria-labelledby="home-departures-and-stops">
       <div>
-        <h2 id="home-departures-and-stops" class="ui-section-title mb-1 px-1">Departures &amp; stops</h2>
+        <h2 id="home-departures-and-stops" class="ui-section-title mb-1 px-1">{{ stopPanelTab === 'saved' ? 'Journeys & stops' : 'Departures & stops' }}</h2>
         <div class="ui-panel">
           <TabBar
             :tabs="stopPanelTabs"
@@ -92,9 +92,32 @@
       </div>
 
       <HomeDeparturesPreview
-        :stops="homeActiveStops"
+        :stops="stopPanelTab === 'nearby' ? homeNearbyStops : []"
         :now="currentTime"
       />
+
+      <section v-if="stopPanelTab === 'saved' && auth0.isAuthenticated" class="ui-panel overflow-clip" aria-labelledby="home-saved-journeys">
+        <div class="flex items-center justify-between gap-3 px-3 pt-2 pb-1 sm:px-5">
+          <h3 id="home-saved-journeys" class="ui-section-title">Saved journeys</h3>
+          <router-link
+            :to="{ name: 'saved/home' }"
+            class="inline-flex min-h-11 shrink-0 items-center rounded-xl px-2 text-sm font-bold text-brand-blue hover:bg-brand-blue/10 dark:text-brand-blue-light"
+          >All saved items</router-link>
+        </div>
+        <LoadingState v-if="loadingSavedStops && !homeSavedJourneys.length" title="Loading saved journeys" compact bare :rows="2" :show-tabs="false" />
+        <p v-else-if="savedStopsError && !homeSavedJourneys.length" class="ui-body px-3 pb-3 sm:px-5" role="status">{{ savedStopsError }}</p>
+        <p v-else-if="!homeSavedJourneys.length" class="ui-body px-3 pb-3 sm:px-5">
+          {{ featuredSavedJourneyOnHome ? 'Your saved journey is featured above.' : 'No saved journeys yet.' }}
+        </p>
+        <div v-else class="divide-y divide-(--ui-divider) border-t border-(--ui-divider)">
+          <SavedJourneyCard
+            v-for="journey in homeSavedJourneys"
+            :key="savedJourneyIdentifier(journey)"
+            :journey="journey"
+            :saved-object-identifier="journey.SavedObjectIdentifier"
+          />
+        </div>
+      </section>
 
       <div class="ui-panel">
         <Transition name="ui-fade" @leave="(_, remove) => remove()">
@@ -119,7 +142,7 @@
           </div>
         </div>
         <StopInfo
-          v-for="stop in homeActiveStops"
+          v-for="stop in homeNearbyStops"
           v-bind:key="stopKey(stop)"
           :stop="stop"
           :current-position="nearbyPosition"
@@ -173,18 +196,18 @@
 
           <div v-else-if="!auth0.isAuthenticated" class="px-4 pb-4 sm:px-5 sm:pb-5">
             <div class="rounded-xl border border-brand-blue/20 bg-brand-blue/10 px-3 py-3 text-sm font-medium text-brand-blue-dark dark:border-brand-blue/40 dark:bg-brand-blue/100/10 dark:text-brand-blue-light">
-              <button type="button" class="min-h-11 font-bold underline underline-offset-2" @click="auth0.loginWithRedirect({ appState: { targetUrl: $route.fullPath } })">Sign in</button> to see your saved stops.
+              <button type="button" class="min-h-11 font-bold underline underline-offset-2" @click="auth0.loginWithRedirect({ appState: { targetUrl: $route.fullPath } })">Sign in</button> to see your saved journeys and stops.
             </div>
           </div>
 
-          <div v-else-if="savedStops.length === 0" class="px-4 pb-4 sm:px-5 sm:pb-5">
+          <div v-else-if="homeSavedStops.length === 0" class="px-4 pb-4 sm:px-5 sm:pb-5">
             <div class="rounded-xl border border-slate-100 bg-slate-50 px-3 py-3 text-sm font-medium text-slate-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300">
               You do not have any saved stops yet.
             </div>
           </div>
 
           <StopInfo
-            v-for="stop in homeActiveStops"
+            v-for="stop in homeSavedStops"
             v-bind:key="stopKey(stop)"
             :stop="stop"
             :bordered="true"
@@ -304,9 +327,12 @@ import LoadingState from '@/components/LoadingState.vue'
 import Modal from '@/components/Modal.vue'
 import ServiceIcon from '@/components/ServiceIcon.vue'
 import StopInfo from '@/components/Stops/StopInfo.vue'
+import SavedJourneyCard from '@/components/SavedJourneyCard.vue'
+import { homeSavedJourneyList, savedJourneyIdentifier } from '@/components/Home/homeSavedJourneys.mjs'
 import TabBar from '@/components/TabBar.vue'
 import HomeDeparturesPreview from '@/components/Home/HomeDeparturesPreview.vue'
 import { homeBoardStops } from '@/components/Home/homeDepartureBoards.mjs'
+import { shouldRestoreNearbyLocation } from '@/components/Home/nearbyLocation.mjs'
 import Pretty from '@/pretty'
 import commutesApi from '@/commutes'
 import { DateTime } from 'luxon'
@@ -349,6 +375,7 @@ export default {
     LoadingState,
     Modal,
     ServiceIcon,
+    SavedJourneyCard,
     StopInfo,
     TabBar
   },
@@ -405,8 +432,18 @@ export default {
     homeSavedStops() {
       return this.auth0.isAuthenticated ? homeBoardStops(this.savedStops) : []
     },
-    homeActiveStops() {
-      return this.stopPanelTab === 'saved' ? this.homeSavedStops : homeBoardStops(this.nearbyStops)
+    homeNearbyStops() {
+      return homeBoardStops(this.nearbyStops)
+    },
+    featuredSavedJourneyOnHome() {
+      return this.auth0.isAuthenticated && !this.featuredCommute ? this.featuredSavedJourney?.identifier : undefined
+    },
+    homeSavedJourneys() {
+      if (!this.auth0.isAuthenticated || this.stopPanelTab !== 'saved') return []
+      return homeSavedJourneyList(this.savedJourneys, {
+        now: this.currentTime,
+        featuredIdentifier: this.featuredSavedJourneyOnHome
+      })
     },
     shouldDefaultToSaved() {
       return !this.stopPanelExplicit && !this.nearbyStops.length &&
@@ -440,7 +477,7 @@ export default {
     featuredSavedJourney() {
       const journeys = this.savedJourneys
         .map(journey => {
-          const identifier = journey.PrimaryIdentifier || journey.Identifier || journey.SavedObjectIdentifier
+          const identifier = savedJourneyIdentifier(journey)
           const finalPath = journey.Path?.[journey.Path.length - 1]
           const departure = this.journeyTimestamp(journey.DepartureTime) ??
             this.journeyTimestamp(journey.Path?.[0]?.OriginDepartureTime) ??
@@ -726,6 +763,7 @@ export default {
     }
   },
   methods: {
+    savedJourneyIdentifier,
     formatNumber(value, fallback) {
       if (value === undefined || value === null) {
         return fallback
@@ -1280,7 +1318,7 @@ export default {
         reportRequestFailure(error)
         if (!cached) {
           this.savedStops = []
-          this.savedStopsError = 'Saved stops could not be loaded.'
+          this.savedStopsError = 'Saved items could not be loaded.'
         }
       } finally {
         this.loadingSavedStops = false
@@ -1356,48 +1394,48 @@ export default {
       clearInterval(this.nearbyLocationRefreshTimer)
       this.nearbyLocationRefreshTimer = undefined
     },
-    startNearbyLocationPollingIfAllowed() {
+    async startNearbyLocationPollingIfAllowed() {
       if (!navigator.geolocation) {
         this.nearbyPermission = 'unavailable'
         return
       }
-      if (!navigator.permissions?.query) {
-        this.nearbyPermission = 'prompt'
-        return
+
+      const optedIn = localStorage.getItem('travigo_nearby_location_enabled') === 'true'
+      let permissionStatus
+      try {
+        permissionStatus = await navigator.permissions?.query({ name: 'geolocation' })
+      } catch {
+        // Some browsers provide geolocation but cannot query its permission.
+      }
+      if (this.nearbyDisposed) return
+
+      const initialPermission = permissionStatus?.state
+      if (permissionStatus) {
+        const handlePermissionChange = () => {
+          if (this.nearbyDisposed) return
+          if (permissionStatus.state === 'granted') {
+            const alreadyChecking = this.loadingNearbyStops
+            this.nearbyPermission = 'granted'
+            this.enableNearbyLocationRefresh()
+            if (!alreadyChecking) this.pollNearbyLocation({ force: true })
+          } else {
+            this.nearbyPermission = permissionStatus.state
+            this.disableNearbyLocationRefresh()
+          }
+        }
+        this.nearbyPermissionStatus = permissionStatus
+        this.nearbyPermissionListener = handlePermissionChange
+        if (permissionStatus.addEventListener) permissionStatus.addEventListener('change', handlePermissionChange)
+        else permissionStatus.onchange = handlePermissionChange
       }
 
-      navigator.permissions
-        .query({ name: 'geolocation' })
-        .then(permissionStatus => {
-          if (this.nearbyDisposed) return
-          const handlePermissionChange = () => {
-            if (this.nearbyDisposed) return
-            this.nearbyPermission = permissionStatus.state
-            if (permissionStatus.state === 'granted') {
-              this.enableNearbyLocationRefresh()
-              this.pollNearbyLocation({ force: true })
-            } else {
-              this.disableNearbyLocationRefresh()
-            }
-          }
-
-          this.nearbyPermissionStatus = permissionStatus
-          this.nearbyPermissionListener = handlePermissionChange
-          this.nearbyPermission = permissionStatus.state
-          if (permissionStatus.state === 'granted') {
-            this.enableNearbyLocationRefresh()
-            this.pollNearbyLocation({ force: true })
-          }
-
-          if (permissionStatus.addEventListener) {
-            permissionStatus.addEventListener('change', handlePermissionChange)
-          } else {
-            permissionStatus.onchange = handlePermissionChange
-          }
-        })
-        .catch(() => {
-          if (!this.nearbyDisposed) this.nearbyPermission = 'prompt'
-        })
+      if (shouldRestoreNearbyLocation(initialPermission, optedIn)) {
+        this.nearbyPermission = 'checking'
+        this.pollNearbyLocation({ force: true, restoring: true })
+      } else {
+        this.nearbyPermission = initialPermission || 'prompt'
+        if (initialPermission === 'denied') this.disableNearbyLocationRefresh()
+      }
     },
     discardNearbyRequests() {
       this.nearbyDisposed = true
@@ -1410,7 +1448,7 @@ export default {
       this.nearbyPermissionStatus = undefined
       this.nearbyPermissionListener = undefined
     },
-    pollNearbyLocation({ force = false, userInitiated = false } = {}) {
+    pollNearbyLocation({ force = false, userInitiated = false, restoring = false } = {}) {
       if (this.nearbyDisposed || (!userInitiated && document.hidden)) return
       this.nearbyStopsError = ''
 
@@ -1428,7 +1466,7 @@ export default {
         position => {
           if (this.nearbyDisposed || (!userInitiated && this.nearbyPermission === 'denied')) return
           this.nearbyPermission = 'granted'
-          if (userInitiated) {
+          if (userInitiated || restoring) {
             this.enableNearbyLocationRefresh()
           }
 
@@ -1444,6 +1482,8 @@ export default {
           if (error.code === error.PERMISSION_DENIED) {
             this.nearbyPermission = 'denied'
             this.disableNearbyLocationRefresh()
+          } else if (restoring && this.nearbyPermission === 'checking') {
+            this.nearbyPermission = 'prompt'
           }
 
           if (userInitiated || this.nearbyStops.length === 0) {

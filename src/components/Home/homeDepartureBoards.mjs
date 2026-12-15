@@ -34,11 +34,12 @@ export async function loadHomeBoards(stops, { request, signal, now = Date.now(),
           const rows = await request(stop.PrimaryIdentifier, { datetime, timeout, signal })
           if (!Array.isArray(rows)) throw new TypeError('Expected a stop board')
           results[index] = { stop, rows, ok: true }
-        } catch {
-          results[index] = { stop, rows: [], ok: false }
+        } catch (error) {
+          const timedOut = error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT'
+          results[index] = { stop, rows: [], ok: false, reason: timedOut ? 'timeout' : 'unavailable' }
         }
       } else {
-        results[index] = { stop, rows: [], ok: false }
+        results[index] = { stop, rows: [], ok: false, reason: 'timeout' }
       }
       if (!signal?.aborted) onProgress?.(results.filter(Boolean))
     }

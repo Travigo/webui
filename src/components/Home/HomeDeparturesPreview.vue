@@ -61,9 +61,12 @@
       <p v-else-if="loading" class="ui-body px-3 pb-3 sm:px-5" role="status">Checking the remaining stops…</p>
       <p v-else-if="!online" class="ui-body px-3 pb-3 sm:px-5" role="status">Connect to see departures.</p>
       <p v-else-if="!failures" class="ui-body px-3 pb-3 sm:px-5" role="status">No departures in the next hour.</p>
-      <Notice v-if="!loading && online && failures" type="warning" role="status" class="mx-3 mb-3 sm:mx-5">
-        {{ failures === requestStops.length ? 'Departures are unavailable right now.' : 'Some stops could not be checked.' }}
+      <Notice v-if="!loading && online && failures === requestStops.length" type="warning" role="status" class="mx-3 mb-3 sm:mx-5">
+        Departures are unavailable right now. Try refreshing.
       </Notice>
+      <p v-else-if="!loading && online && failures" class="ui-body border-t border-(--ui-divider) px-3 py-2 sm:px-5" role="status">
+        {{ skippedBoardMessage }}
+      </p>
       <p v-if="rows.length && stale && !loading" class="ui-body px-3 pb-3 sm:px-5" role="status">
         {{ online ? 'Departure times may be out of date. Refresh to check again.' : 'Offline · departures may be out of date.' }}
       </p>
@@ -129,8 +132,17 @@ export default {
         }
       })
     },
+    failedBoards() {
+      return this.boards.filter(board => !board.ok)
+    },
     failures() {
-      return this.boards.filter(board => !board.ok).length
+      return this.failedBoards.length
+    },
+    skippedBoardMessage() {
+      const timedOut = this.failedBoards.every(board => board.reason === 'timeout')
+      return timedOut
+        ? `Timed out checking ${this.failures} of ${this.requestStops.length} stops.`
+        : `Couldn't load departures for ${this.failures} of ${this.requestStops.length} stops.`
     }
   },
   watch: {
