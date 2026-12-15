@@ -117,9 +117,9 @@
                   <span>{{ formatDuration(journeyPlan.Duration) || calculatedDuration(journeyPlan) }}</span>
                   <span>· {{ transfersLabel(journeyPlan) }}</span>
                   <span v-if="countdownLabel(journeyPlan.StartTime)">· {{ countdownLabel(journeyPlan.StartTime) }}</span>
-                    <span v-if="fareSummary(journeyPlan)" class="ml-auto inline-flex flex-wrap items-baseline gap-x-1 pl-1">
+                    <span v-if="fareSummary(journeyPlan) || isPartialFare(fareQuote(journeyPlan))" class="ml-auto inline-flex flex-wrap items-baseline gap-x-1 pl-1">
                       <span>{{ fareCertaintyLabel(fareQuote(journeyPlan)) }}</span>
-                      <strong class="text-(--ui-text)">{{ fareSummary(journeyPlan) }}</strong>
+                      <strong v-if="fareSummary(journeyPlan)" class="text-(--ui-text)">{{ fareSummary(journeyPlan) }}</strong>
                     </span>
                 </p>
                 <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5">
@@ -248,6 +248,7 @@
 </template>
 
 <script>
+import { isPartialFare } from '@/plannerFare.mjs'
 import { DateTime } from 'luxon'
 import axios from 'axios'
 import { useAuth0 } from '@auth0/auth0-vue'
@@ -464,9 +465,10 @@ export default {
       const fare = this.fareQuote(plan)
       return fare?.alternatives || fare?.Alternatives || []
     },
+    isPartialFare,
     fareSummary(plan) {
       const fare = this.fareQuote(plan)
-      if (!fare) return ''
+      if (!fare || isPartialFare(fare)) return ''
       const price = fare.price || fare.Price
       if (price) return this.formatFareMoney(price)
       const pricedAlternatives = this.fareAlternatives(plan).map(item => ({ item, amount: this.fareMoneyAmount(item.price || item.Price) })).filter(item => item.amount)
@@ -482,7 +484,7 @@ export default {
         authoritative: 'Published fare',
         computed: 'Calculated fare',
         catalogue_only: 'Catalogue fare',
-        partial: 'Partial fare estimate',
+        partial: 'Full fare unavailable',
         unavailable: 'Fare unavailable'
       }[certainty] || 'Fare information'
     },
