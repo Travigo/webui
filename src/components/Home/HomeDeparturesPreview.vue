@@ -1,12 +1,10 @@
 <template>
   <section v-if="requestStops.length" class="ui-panel overflow-clip" aria-labelledby="home-next-departures">
-    <div class="ui-panel-header items-center py-0">
-      <div class="min-w-0">
-        <h2 id="home-next-departures" class="ui-section-title">Next departures</h2>
-      </div>
+    <div class="flex min-h-11 items-center justify-between gap-2 border-b border-(--ui-divider) px-3 sm:px-5">
+      <h2 id="home-next-departures" class="ui-row-title min-w-0">Next departures</h2>
       <button
         type="button"
-        class="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-bold text-brand-blue hover:bg-brand-blue/10 disabled:opacity-50 dark:text-brand-blue-light"
+        class="-mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-brand-blue hover:bg-brand-blue/10 disabled:opacity-50 dark:text-brand-blue-light"
         :disabled="loading || !online"
         title="Refresh departures"
         aria-label="Refresh departures"
