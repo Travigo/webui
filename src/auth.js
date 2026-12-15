@@ -1,3 +1,4 @@
+export const AUTH0_DOMAIN = import.meta.env.VITE_AUTH0_DOMAIN?.trim() || 'auth.travigo.app'
 export const AUTH0_AUDIENCE = import.meta.env.VITE_AUTH0_AUDIENCE || 'https://api.travigo.app'
 export const DATA_IMPORTER_PERMISSION = 'admin:all'
 
