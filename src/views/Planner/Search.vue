@@ -71,8 +71,8 @@
 
         <div v-else-if="searchTruncated && journeyPlans.length === 0" class="p-4 sm:p-5">
           <div class="rounded-xl bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">
-            <p class="font-black">Search took too long</p>
-            <p class="mt-1">We could not finish checking every route, so this does not mean that no journey is possible.</p>
+            <p class="font-black">{{ incompleteSearchCopy.title }}</p>
+            <p class="mt-1">{{ incompleteSearchCopy.detail }}</p>
             <div class="mt-3 flex flex-wrap gap-2">
               <button type="button" class="min-h-11 rounded-xl bg-amber-100 px-3 font-bold text-amber-950 dark:bg-amber-400/20 dark:text-amber-100" @click="getJourneyPlan">Try this search again</button>
               <router-link :to="editRoute" class="inline-flex min-h-11 items-center rounded-xl px-3 font-bold">Edit search</router-link>
@@ -90,7 +90,7 @@
 
         <div v-else class="ui-results-reveal space-y-2">
           <p v-if="searchTruncated" class="rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">
-            Showing the journeys found before this search reached its limit.
+            {{ incompleteSearchCopy.partial }}
           </p>
           <template v-for="(journeyPlan, index) in sortedJourneyPlans" :key="journeyPlanKey(journeyPlan, index)">
             <h3 v-if="departureDayChange(index)" class="px-1 pt-1 text-xs font-semibold text-(--ui-muted)">
@@ -306,6 +306,25 @@ export default {
     },
     searchTruncated() {
       return Boolean(this.results?.SearchTruncated || this.results?.searchTruncated || this.results?.data?.SearchTruncated || this.results?.data?.searchTruncated)
+    },
+    incompleteSearchCopy() {
+      const result = this.results?.data || this.results || {}
+      const reason = result.SearchTruncatedReason || result.searchTruncatedReason
+      if (reason === 'post_hydration_filter') return {
+        title: 'No usable journeys after checking live conditions',
+        detail: 'The routes found no longer worked after live checks. Try the search again or change your route.',
+        partial: 'Some routes no longer worked after live checks. Showing the routes that could still be verified.'
+      }
+      if (reason === 'stale_graph_references') return {
+        title: 'Timetable data has changed',
+        detail: 'Some routes no longer match the current timetable. Try the search again in a moment.',
+        partial: 'Some routes no longer match the current timetable. Showing the results that could be checked.'
+      }
+      return {
+        title: reason === 'time_budget' ? 'Search took too long' : 'Search reached its limit',
+        detail: 'We could not finish checking every route, so this does not mean that no journey is possible.',
+        partial: 'Showing the journeys found before this search reached its limit.'
+      }
     },
     sortedJourneyPlans() {
       const plans = [...this.journeyPlans]
