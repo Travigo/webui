@@ -78,15 +78,25 @@
       </div>
     </component>
 
-    <section>
-      <div class="ui-panel">
-        <TabBar
-          :tabs="stopPanelTabs"
-          :model-value="stopPanelTab"
-          :persist="false"
-          @update:model-value="changeStopPanel"
-        />
+    <section class="ui-page-stack" aria-labelledby="home-departures-and-stops">
+      <div>
+        <h2 id="home-departures-and-stops" class="ui-section-title mb-1 px-1">Departures &amp; stops</h2>
+        <div class="ui-panel">
+          <TabBar
+            :tabs="stopPanelTabs"
+            :model-value="stopPanelTab"
+            :persist="false"
+            @update:model-value="changeStopPanel"
+          />
+        </div>
+      </div>
 
+      <HomeDeparturesPreview
+        :stops="homeActiveStops"
+        :now="currentTime"
+      />
+
+      <div class="ui-panel">
         <Transition name="ui-fade" @leave="(_, remove) => remove()">
         <div v-if="stopPanelTab === 'nearby'" key="nearby">
         <div class="mb-2 px-3 pt-3 sm:mb-4 sm:px-5 sm:pt-5">
@@ -109,10 +119,11 @@
           </div>
         </div>
         <StopInfo
-          v-for="stop in nearbyStops"
+          v-for="stop in homeActiveStops"
           v-bind:key="stopKey(stop)"
           :stop="stop"
           :current-position="nearbyPosition"
+          distance-label-fallback=""
           compact
           compact-services
         />
@@ -173,7 +184,7 @@
           </div>
 
           <StopInfo
-            v-for="stop in savedStops"
+            v-for="stop in homeActiveStops"
             v-bind:key="stopKey(stop)"
             :stop="stop"
             :bordered="true"
@@ -294,6 +305,8 @@ import Modal from '@/components/Modal.vue'
 import ServiceIcon from '@/components/ServiceIcon.vue'
 import StopInfo from '@/components/Stops/StopInfo.vue'
 import TabBar from '@/components/TabBar.vue'
+import HomeDeparturesPreview from '@/components/Home/HomeDeparturesPreview.vue'
+import { homeBoardStops } from '@/components/Home/homeDepartureBoards.mjs'
 import Pretty from '@/pretty'
 import commutesApi from '@/commutes'
 import { DateTime } from 'luxon'
@@ -332,6 +345,7 @@ export default {
     SearchBar,
     CommuteJourneyCard,
     LocationPicker,
+    HomeDeparturesPreview,
     LoadingState,
     Modal,
     ServiceIcon,
@@ -370,6 +384,12 @@ export default {
       nearbyStopsError: '',
       nearbyPosition: undefined,
       nearbyStopsPosition: undefined,
+      nearbyRequestVersion: 0,
+      nearbyDisposed: false,
+      nearbyPermission: undefined,
+      nearbyPermissionStatus: undefined,
+      nearbyPermissionListener: undefined,
+      stopPanelExplicit: Boolean(localStorage.getItem(stopPanelStorageKey) ?? sessionStorage.getItem(stopPanelStorageKey)),
       auth0: useAuth0(),
       stopPanelTab: (localStorage.getItem(stopPanelStorageKey) ?? sessionStorage.getItem(stopPanelStorageKey)) === 'saved'
         ? 'saved'
@@ -382,6 +402,16 @@ export default {
     }
   },
   computed: {
+    homeSavedStops() {
+      return this.auth0.isAuthenticated ? homeBoardStops(this.savedStops) : []
+    },
+    homeActiveStops() {
+      return this.stopPanelTab === 'saved' ? this.homeSavedStops : homeBoardStops(this.nearbyStops)
+    },
+    shouldDefaultToSaved() {
+      return !this.stopPanelExplicit && !this.nearbyStops.length &&
+        ['denied', 'prompt', 'unavailable'].includes(this.nearbyPermission) && this.homeSavedStops.length > 0
+    },
     stopPanelTabs() {
       return [
         { id: 'nearby', name: 'Nearby', icon: 'near_me' },
@@ -717,6 +747,7 @@ export default {
       this.statsModalOpen = true
     },
     changeStopPanel(tab) {
+      this.stopPanelExplicit = true
       this.stopPanelTab = tab
       localStorage.setItem(stopPanelStorageKey, tab)
 
@@ -1298,7 +1329,6 @@ export default {
     },
     requestNearbyStops() {
       this.pollNearbyLocation({ force: true, userInitiated: true })
-      this.startNearbyLocationPolling()
     },
     enableNearbyLocationRefresh() {
       localStorage.setItem('travigo_nearby_location_enabled', 'true')
@@ -1307,6 +1337,11 @@ export default {
     disableNearbyLocationRefresh() {
       localStorage.removeItem('travigo_nearby_location_enabled')
       this.stopNearbyLocationPolling()
+      this.nearbyRequestVersion++
+      this.nearbyStops = []
+      this.nearbyPosition = undefined
+      this.nearbyStopsPosition = undefined
+      this.loadingNearbyStops = false
     },
     startNearbyLocationPolling() {
       if (this.nearbyLocationRefreshTimer !== undefined) {
@@ -1322,20 +1357,22 @@ export default {
       this.nearbyLocationRefreshTimer = undefined
     },
     startNearbyLocationPollingIfAllowed() {
-      if (localStorage.getItem('travigo_nearby_location_enabled') === 'true') {
-        this.pollNearbyLocation({ force: true })
-        this.startNearbyLocationPolling()
+      if (!navigator.geolocation) {
+        this.nearbyPermission = 'unavailable'
         return
       }
-
       if (!navigator.permissions?.query) {
+        this.nearbyPermission = 'prompt'
         return
       }
 
       navigator.permissions
         .query({ name: 'geolocation' })
         .then(permissionStatus => {
+          if (this.nearbyDisposed) return
           const handlePermissionChange = () => {
+            if (this.nearbyDisposed) return
+            this.nearbyPermission = permissionStatus.state
             if (permissionStatus.state === 'granted') {
               this.enableNearbyLocationRefresh()
               this.pollNearbyLocation({ force: true })
@@ -1344,6 +1381,9 @@ export default {
             }
           }
 
+          this.nearbyPermissionStatus = permissionStatus
+          this.nearbyPermissionListener = handlePermissionChange
+          this.nearbyPermission = permissionStatus.state
           if (permissionStatus.state === 'granted') {
             this.enableNearbyLocationRefresh()
             this.pollNearbyLocation({ force: true })
@@ -1355,12 +1395,27 @@ export default {
             permissionStatus.onchange = handlePermissionChange
           }
         })
-        .catch(error => console.log(error))
+        .catch(() => {
+          if (!this.nearbyDisposed) this.nearbyPermission = 'prompt'
+        })
+    },
+    discardNearbyRequests() {
+      this.nearbyDisposed = true
+      this.nearbyRequestVersion++
+      const status = this.nearbyPermissionStatus
+      const listener = this.nearbyPermissionListener
+      if (!status || !listener) return
+      if (status.removeEventListener) status.removeEventListener('change', listener)
+      else if (status.onchange === listener) status.onchange = null
+      this.nearbyPermissionStatus = undefined
+      this.nearbyPermissionListener = undefined
     },
     pollNearbyLocation({ force = false, userInitiated = false } = {}) {
+      if (this.nearbyDisposed || (!userInitiated && document.hidden)) return
       this.nearbyStopsError = ''
 
       if (!navigator.geolocation) {
+        this.nearbyPermission = 'unavailable'
         this.nearbyStopsError = 'Location is not available in this browser.'
         return
       }
@@ -1371,6 +1426,8 @@ export default {
 
       navigator.geolocation.getCurrentPosition(
         position => {
+          if (this.nearbyDisposed || (!userInitiated && this.nearbyPermission === 'denied')) return
+          this.nearbyPermission = 'granted'
           if (userInitiated) {
             this.enableNearbyLocationRefresh()
           }
@@ -1381,9 +1438,11 @@ export default {
           }, force)
         },
         error => {
+          if (this.nearbyDisposed) return
           this.loadingNearbyStops = false
 
           if (error.code === error.PERMISSION_DENIED) {
+            this.nearbyPermission = 'denied'
             this.disableNearbyLocationRefresh()
           }
 
@@ -1420,6 +1479,7 @@ export default {
     },
     getNearbyStops(position = this.nearbyPosition) {
       const point = `${position.longitude},${position.latitude}`
+      const version = ++this.nearbyRequestVersion
 
       axios
         .get(`${API.URL}/core/stops/`, {
@@ -1429,14 +1489,18 @@ export default {
           }
         })
         .then(response => {
-          this.nearbyStops = this.normaliseNearbyStops(response.data).slice(0, 5)
+          if (version !== this.nearbyRequestVersion) return
+          this.nearbyStops = homeBoardStops(this.normaliseNearbyStops(response.data))
           this.nearbyStopsPosition = position
         })
         .catch(error => {
+          if (version !== this.nearbyRequestVersion) return
           console.log(error)
           this.nearbyStopsError = 'Nearby stops could not be loaded.'
         })
-        .finally(() => this.loadingNearbyStops = false)
+        .finally(() => {
+          if (version === this.nearbyRequestVersion) this.loadingNearbyStops = false
+        })
     },
     normaliseNearbyStops(responseData) {
       const resultSet = [
@@ -1523,6 +1587,9 @@ export default {
     }, 60000)
   },
   watch: {
+    shouldDefaultToSaved(shouldDefault) {
+      if (shouldDefault) this.stopPanelTab = 'saved'
+    },
     'auth0.isAuthenticated'() {
       this.getSavedItems()
       this.getSavedCommutes()
@@ -1547,6 +1614,7 @@ export default {
     this.commutePlanRequestVersion++
     this.commuteAlertRequestVersion++
     this.stopNearbyLocationPolling()
+    this.discardNearbyRequests()
   },
   beforeUnmount() {
     clearInterval(this.refreshTimer)
@@ -1555,6 +1623,7 @@ export default {
     this.commutePlanRequestVersion++
     this.commuteAlertRequestVersion++
     this.stopNearbyLocationPolling()
+    this.discardNearbyRequests()
   },
 }
 </script>
