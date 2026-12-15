@@ -69,7 +69,7 @@
           <div v-if="isCancelled(departure)" class="ui-time-cancelled mt-1 text-xs font-bold">Cancelled</div>
           <div v-else-if="countdowns[index] || boardStatus(departure)" class="mt-1 text-xs font-semibold text-(--ui-muted)">
             {{ countdowns[index] }}
-            <div v-if="boardStatus(departure)" class="text-[11px] font-medium" :class="boardTimeClass(departure)">{{ boardStatus(departure) }}</div>
+            <div v-if="boardStatus(departure)" class="text-[11px] font-medium" :class="boardTimeClass(departure)" :title="boardStatus(departure) === 'Live estimate' ? 'Estimated from live vehicle location; the time may change.' : undefined">{{ boardStatus(departure) }}</div>
           </div>
         </div>
       </component>
@@ -118,7 +118,7 @@
 <script>
 import ServiceIcon from '@/components/ServiceIcon.vue'
 import DepartureTimeView from '@/components/Stops/DepartureTimeView.vue'
-import { boardCountdown } from './Stops/boardTime.mjs'
+import { boardCountdown, boardDepartureStatus } from './Stops/boardTime.mjs'
 import JourneyAlertIndicator from '@/components/JourneyAlertIndicator.vue'
 import Notice from '@/components/Notice.vue'
 import axios from 'axios'
@@ -266,24 +266,11 @@ export default {
     isCancelled(departure) {
       return departure.Type == 'Cancelled'
     },
-    isDelayed(departure) {
-      // Estimated remains a legacy delay signal; newer board responses expose
-      // Delayed after comparing the scheduled and realtime stop times.
-      return departure.Delayed === true || departure.Type == 'Estimated'
-    },
     boardStatus(departure) {
-      if (this.isDelayed(departure)) return 'Delayed'
-      if (departure.Type === 'RealtimeTracked') {
-        return departure.Journey?.RealtimeJourney?.Reliability === 'LocationWithoutTrack' ? 'Live estimate' : 'Live'
-      }
-      return departure.Type === 'Scheduled' ? 'Scheduled' : ''
+      return boardDepartureStatus(departure).label
     },
     boardTimeClass(departure) {
-      if (this.isCancelled(departure)) return 'ui-time-cancelled line-through decoration-2'
-      const status = this.boardStatus(departure)
-      if (status === 'Delayed' || status === 'Live estimate') return 'ui-time-delayed'
-      if (status === 'Live') return 'ui-time-live'
-      return ''
+      return boardDepartureStatus(departure).timeClass
     },
     alertsFor(departure) {
       const seenAlertKeys = new Set()

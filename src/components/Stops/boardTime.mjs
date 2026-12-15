@@ -12,3 +12,18 @@ export function boardCountdown(time, now) {
   if (minutes < 0 || minutes > 60) return ''
   return minutes === 0 ? 'Due' : `${minutes} min`
 }
+
+export function boardDepartureStatus(departure) {
+  if (departure.Type === 'Cancelled') {
+    return { label: 'Cancelled', timeClass: 'ui-time-cancelled line-through decoration-2' }
+  }
+  // Estimated is the legacy delay signal; newer boards set Delayed explicitly.
+  if (departure.Delayed === true || departure.Type === 'Estimated') {
+    return { label: 'Delayed', timeClass: 'ui-time-delayed' }
+  }
+  if (departure.Type === 'RealtimeTracked') {
+    const lowConfidence = departure.Journey?.RealtimeJourney?.Reliability === 'LocationWithoutTrack'
+    return { label: lowConfidence ? 'Live estimate' : 'Live', timeClass: 'ui-time-live' }
+  }
+  return { label: departure.Type === 'Scheduled' ? 'Scheduled' : '', timeClass: '' }
+}

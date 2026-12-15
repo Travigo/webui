@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { boardTimeChoices, boardCountdown } from './boardTime.mjs'
+import { boardTimeChoices, boardCountdown, boardDepartureStatus } from './boardTime.mjs'
 
 test('board times use the stop timezone and reject clock-change gaps', () => {
   assert.equal(boardTimeChoices('2026-03-29', '01:30', 'Europe/London').length, 0)
@@ -23,4 +23,20 @@ test('countdowns only show nearby journeys on a current board, including across 
   assert.equal(boardCountdown(now + 3600001, now), '')
   assert.equal(boardCountdown(now, null), '')
   assert.equal(boardCountdown(NaN, now), '')
+})
+
+test('live times share a green colour, with a separate label for lower confidence', () => {
+  const live = { Type: 'RealtimeTracked', Delayed: false }
+  const estimate = { ...live, Journey: { RealtimeJourney: { Reliability: 'LocationWithoutTrack' } } }
+  assert.deepEqual(boardDepartureStatus(live), { label: 'Live', timeClass: 'ui-time-live' })
+  assert.deepEqual(boardDepartureStatus(estimate), { label: 'Live estimate', timeClass: 'ui-time-live' })
+  assert.deepEqual(boardDepartureStatus({ ...estimate, Delayed: true }), { label: 'Delayed', timeClass: 'ui-time-delayed' })
+})
+
+test('legacy delays, cancellations and timetable-only rows keep their colours', () => {
+  assert.deepEqual(boardDepartureStatus({ Type: 'Estimated' }), { label: 'Delayed', timeClass: 'ui-time-delayed' })
+  assert.deepEqual(boardDepartureStatus({ Type: 'Cancelled', Delayed: true }), {
+    label: 'Cancelled', timeClass: 'ui-time-cancelled line-through decoration-2'
+  })
+  assert.deepEqual(boardDepartureStatus({ Type: 'Scheduled' }), { label: 'Scheduled', timeClass: '' })
 })
