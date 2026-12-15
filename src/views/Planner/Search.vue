@@ -42,7 +42,7 @@
             <p class="text-xs leading-5 text-(--ui-muted)" aria-live="polite">{{ resultsStatus }}</p>
           </div>
           <button v-if="loadingResults" type="button" class="min-h-11 rounded-lg px-3 text-sm font-bold text-(--ui-muted) hover:bg-(--ui-subtle)" @click="cancelSearch">Cancel</button>
-          <label v-else-if="journeyPlans.length > 1" class="min-w-0 max-w-full">
+          <label v-else-if="journeyPlans.length > 0" class="min-w-0 max-w-full">
             <span class="sr-only">Sort journeys by</span>
             <select v-model="sortMode" class="min-h-11 max-w-full rounded-lg border border-(--ui-border) bg-(--ui-panel) py-2 pr-9 pl-2.5 text-base font-semibold text-(--ui-text) sm:text-sm">
               <option v-for="option in sortOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
@@ -416,6 +416,11 @@ export default {
     fareProfileAccount() {
       this.loadFareProfile()
     },
+    sortMode(value, previous) {
+      // Earliest arrival searches a different set of candidates, not just a
+      // different order of the options returned by the recommended search.
+      if ((value === 'arrival') !== (previous === 'arrival')) this.getJourneyPlan()
+    },
     '$route.fullPath'() {
       this.getJourneyPlan()
     }
@@ -639,13 +644,19 @@ export default {
       return metres >= 1000 ? `${(metres / 1000).toFixed(1)} km` : `${metres} m`
     },
     journeyIdentifier(journey) { return journey?.PrimaryIdentifier || journey?.primaryIdentifier || journey?.Identifier || journey?.identifier || journey?.ID || journey?.id || '' },
-    journeyRunDate(plan, journey) {
+    journeyRunDate(plan, journey, item) {
+      const serviceDate = item?.ServiceDate || item?.serviceDate
+      if (typeof serviceDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(serviceDate) && DateTime.fromISO(serviceDate).isValid) {
+        return serviceDate
+      }
       const timezone = journey?.DepartureTimezone || this.originTimezone
-      const date = DateTime.fromISO(plan?.StartTime || journey?.DepartureTime).setZone(timezone)
+      const start = item?.ScheduledStartTime || item?.scheduledStartTime || item?.StartTime || item?.startTime ||
+        plan?.StartTime || journey?.DepartureTime
+      const date = DateTime.fromISO(start).setZone(timezone)
       return date.isValid ? date.toISODate() : undefined
     },
-    journeyRoute(plan, journey) {
-      return { name: 'journeys/view', params: { id: this.journeyIdentifier(journey) }, query: { date: this.journeyRunDate(plan, journey) } }
+    journeyRoute(plan, journey, item) {
+      return { name: 'journeys/view', params: { id: this.journeyIdentifier(journey) }, query: { date: this.journeyRunDate(plan, journey, item) } }
     },
     normaliseStep(item, index) {
       const journey = this.itemJourney(item)
@@ -670,7 +681,7 @@ export default {
         metadata: metadata.filter(Boolean).join(' · '),
         startTime: this.formatTime(start, journey?.DepartureTimezone || this.originTimezone),
         arrivalTime: this.formatTime(arrival, journey?.DepartureTimezone || this.destinationTimezone),
-        journeyRoute: journeyId ? this.journeyRoute(this.selectedJourneyPlan, journey) : undefined,
+        journeyRoute: journeyId ? this.journeyRoute(this.selectedJourneyPlan, journey, item) : undefined,
         icon: title === 'Walk to the next service' ? 'directions_walk' : this.transportIcon(this.transportTypeForItem(item))
       }
     },
@@ -679,7 +690,7 @@ export default {
       if (legs.length === 1 && !this.routeItems(plan).some(item => this.isTransferItem(item))) {
         const journey = this.itemJourney(legs[0])
         if (this.journeyIdentifier(journey)) {
-          this.$router.push(this.journeyRoute(plan, journey))
+          this.$router.push(this.journeyRoute(plan, journey, legs[0]))
           return
         }
       }
@@ -688,9 +699,10 @@ export default {
     },
     closeJourneyPlanModal() { this.journeyPlanModalOpen = false; this.selectedJourneyPlan = undefined },
     plannerPathSegment(value) { return encodeURIComponent(value).replace(/%2C/g, ',') },
-    plannerRequestParams(count = 1) {
+    plannerRequestParams(count, order) {
       const params = {
         count,
+        order,
         max_changes: Number(this.queryValue(this.$route.query.maxChanges) || 3),
         max_transfer_distance_metres: Number(this.queryValue(this.$route.query.maxWalking) || 1000),
         include_fares: true,
@@ -762,6 +774,7 @@ export default {
       this.alternativesController?.abort()
       this.requestController = new AbortController()
       const token = ++this.requestToken
+      const order = this.sortMode === 'arrival' ? 'earliest' : 'recommended'
       this.loadingResults = true
       this.loadingAlternatives = false
       this.searchStartedAt = Date.now()
@@ -772,14 +785,14 @@ export default {
       this.closeJourneyPlanModal()
 
       axios.get(`${API.URL}/core/planner/${this.plannerPathSegment(origin)}/${this.plannerPathSegment(destination)}`, {
-        params: this.plannerRequestParams(1),
+        params: this.plannerRequestParams(1, order),
         signal: this.requestController.signal,
         timeout: PLANNER_REQUEST_TIMEOUT_MS
       }).then(response => {
         if (token !== this.requestToken) return
         this.results = response.data || {}
         this.loadingResults = false
-        if (this.journeyPlans.length > 0) this.getJourneyAlternatives(origin, destination, token)
+        if (this.journeyPlans.length > 0) this.getJourneyAlternatives(origin, destination, token, order)
       }).catch(error => {
         if (token !== this.requestToken || axios.isCancel(error) || error?.code === 'ERR_CANCELED') return
         console.log(error)
@@ -787,11 +800,11 @@ export default {
         this.loadingResults = false
       })
     },
-    getJourneyAlternatives(origin, destination, token) {
+    getJourneyAlternatives(origin, destination, token, order) {
       this.alternativesController = new AbortController()
       this.loadingAlternatives = true
       axios.get(`${API.URL}/core/planner/${this.plannerPathSegment(origin)}/${this.plannerPathSegment(destination)}`, {
-        params: this.plannerRequestParams(3),
+        params: this.plannerRequestParams(3, order),
         signal: this.alternativesController.signal,
         timeout: PLANNER_REQUEST_TIMEOUT_MS
       }).then(response => {
