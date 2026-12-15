@@ -92,29 +92,54 @@
       </div>
 
       <HomeDeparturesPreview
+        :active="stopPanelTab === 'nearby'"
         :stops="stopPanelTab === 'nearby' ? homeNearbyStops : []"
+        :refresh-key="nearbyDepartureRefresh"
         :now="currentTime"
-      />
+      >
+        <template #actions="{ loading }">
+          <button
+            type="button"
+            class="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm font-bold text-brand-blue hover:bg-brand-blue/10 disabled:opacity-50 dark:text-brand-blue-light"
+            :disabled="loadingNearbyStops || loading"
+            @click="requestNearbyStops"
+          >
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true" :class="{ 'animate-spin': loadingNearbyStops }">
+              {{ loadingNearbyStops ? 'progress_activity' : homeNearbyStops.length ? 'refresh' : 'near_me' }}
+            </span>
+            {{ nearbyStopsButtonLabel }}
+          </button>
+        </template>
+        <template #location-status>
+          <div v-if="nearbyStopsError" class="mx-3 my-2 flex flex-wrap items-center justify-between gap-x-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-100 sm:mx-5">
+            <p role="status">{{ nearbyStopsError }}</p>
+            <button type="button" class="min-h-11 rounded-lg px-2 font-bold underline underline-offset-2" @click="$refs.stopSearch.focusSearch()">
+              Search for a stop
+            </button>
+          </div>
+          <p v-else-if="nearbyStopsStatus" class="ui-body px-3 py-2 sm:px-5" role="status">{{ nearbyStopsStatus }}</p>
+        </template>
+      </HomeDeparturesPreview>
 
       <section v-if="stopPanelTab === 'saved' && auth0.isAuthenticated" class="ui-panel overflow-clip" aria-labelledby="home-saved-journeys">
-        <div class="flex items-center justify-between gap-3 px-3 pt-2 pb-1 sm:px-5">
-          <h3 id="home-saved-journeys" class="ui-section-title">Saved journeys</h3>
+        <HomePanelHeader heading-id="home-saved-journeys" title="Saved journeys">
           <router-link
             :to="{ name: 'saved/home' }"
             class="inline-flex min-h-11 shrink-0 items-center rounded-xl px-2 text-sm font-bold text-brand-blue hover:bg-brand-blue/10 dark:text-brand-blue-light"
           >All saved items</router-link>
-        </div>
+        </HomePanelHeader>
         <LoadingState v-if="loadingSavedStops && !homeSavedJourneys.length" title="Loading saved journeys" compact bare :rows="2" :show-tabs="false" />
         <p v-else-if="savedStopsError && !homeSavedJourneys.length" class="ui-body px-3 pb-3 sm:px-5" role="status">{{ savedStopsError }}</p>
         <p v-else-if="!homeSavedJourneys.length" class="ui-body px-3 pb-3 sm:px-5">
           {{ featuredSavedJourneyOnHome ? 'Your saved journey is featured above.' : 'No saved journeys yet.' }}
         </p>
-        <div v-else class="divide-y divide-(--ui-divider) border-t border-(--ui-divider)">
+        <div v-else class="divide-y divide-(--ui-divider)">
           <SavedJourneyCard
             v-for="journey in homeSavedJourneys"
             :key="savedJourneyIdentifier(journey)"
             :journey="journey"
             :saved-object-identifier="journey.SavedObjectIdentifier"
+            compact
           />
         </div>
       </section>
@@ -122,25 +147,7 @@
       <div class="ui-panel">
         <Transition name="ui-fade" @leave="(_, remove) => remove()">
         <div v-if="stopPanelTab === 'nearby'" key="nearby">
-        <div class="mb-2 px-3 pt-3 sm:mb-4 sm:px-5 sm:pt-5">
-          <div class="flex items-start justify-between gap-3">
-            <div>
-              <h2 class="ui-section-title">Nearby stops</h2>
-              <p v-if="nearbyStopsStatus" class="ui-body mt-0.5">{{ nearbyStopsStatus }}</p>
-            </div>
-            <button
-              type="button"
-              class="-my-1 inline-flex min-h-11 shrink-0 items-center disabled:opacity-70"
-              :disabled="loadingNearbyStops"
-              @click="requestNearbyStops"
-            >
-              <span class="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl bg-brand-blue px-3 text-sm font-bold text-white shadow-lg shadow-brand-blue/20 transition hover:bg-brand-blue-dark sm:rounded-xl">
-                <span class="material-symbols-outlined text-[19px]" :class="{'animate-spin': loadingNearbyStops}">{{ loadingNearbyStops ? 'progress_activity' : 'near_me' }}</span>
-                <span>{{ nearbyStopsButtonLabel }}</span>
-              </span>
-            </button>
-          </div>
-        </div>
+        <HomePanelHeader title="Nearby stops" />
         <StopInfo
           v-for="stop in homeNearbyStops"
           v-bind:key="stopKey(stop)"
@@ -151,13 +158,6 @@
           compact-services
         />
 
-        <div v-if="nearbyStopsError" class="mx-4 mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-100 sm:mx-5">
-          <p role="status">{{ nearbyStopsError }}</p>
-          <button type="button" class="min-h-11 shrink-0 rounded-lg px-2 font-bold underline underline-offset-2 hover:bg-amber-100 dark:hover:bg-amber-500/20" @click="$refs.stopSearch.focusSearch()">
-            Search for a stop
-          </button>
-        </div>
-
         <router-link :to="{ name: 'map' }" class="flex items-center justify-center gap-1 px-4 py-3 text-sm font-bold text-brand-blue dark:text-brand-blue-light sm:gap-2 sm:px-5">
           {{ nearbyStops.length ? 'See all nearby stops' : 'Explore map' }}
           <span class="material-symbols-outlined text-xl sm:text-2xl">chevron_right</span>
@@ -165,10 +165,7 @@
         </div>
 
         <div v-else key="saved">
-          <div class="flex items-center justify-between gap-3 px-3 pb-2 pt-3 sm:px-5 sm:pb-3 sm:pt-5">
-            <div>
-              <h2 class="ui-section-title">Saved stops</h2>
-            </div>
+          <HomePanelHeader title="Saved stops">
             <router-link
               :to="{ name: 'saved/home' }"
               class="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl px-2 text-sm font-bold text-brand-blue transition hover:bg-brand-blue/10 sm:min-h-10 dark:text-brand-blue-light dark:hover:bg-brand-blue/100/10"
@@ -176,7 +173,7 @@
               Manage
               <span class="material-symbols-outlined text-[18px]">chevron_right</span>
             </router-link>
-          </div>
+          </HomePanelHeader>
 
           <LoadingState
             v-if="loadingSavedStops"
@@ -331,6 +328,7 @@ import SavedJourneyCard from '@/components/SavedJourneyCard.vue'
 import { homeSavedJourneyList, savedJourneyIdentifier } from '@/components/Home/homeSavedJourneys.mjs'
 import TabBar from '@/components/TabBar.vue'
 import HomeDeparturesPreview from '@/components/Home/HomeDeparturesPreview.vue'
+import HomePanelHeader from '@/components/Home/HomePanelHeader.vue'
 import { homeBoardStops } from '@/components/Home/homeDepartureBoards.mjs'
 import { shouldRestoreNearbyLocation } from '@/components/Home/nearbyLocation.mjs'
 import Pretty from '@/pretty'
@@ -372,6 +370,7 @@ export default {
     CommuteJourneyCard,
     LocationPicker,
     HomeDeparturesPreview,
+    HomePanelHeader,
     LoadingState,
     Modal,
     ServiceIcon,
@@ -412,6 +411,7 @@ export default {
       nearbyPosition: undefined,
       nearbyStopsPosition: undefined,
       nearbyRequestVersion: 0,
+      nearbyDepartureRefresh: 0,
       nearbyDisposed: false,
       nearbyPermission: undefined,
       nearbyPermissionStatus: undefined,
@@ -472,7 +472,7 @@ export default {
         return 'Finding'
       }
 
-      return this.nearbyStops.length > 0 ? 'Refresh' : 'Use location'
+      return this.nearbyStops.length > 0 ? 'Refresh nearby' : 'Use location'
     },
     featuredSavedJourney() {
       const journeys = this.savedJourneys
@@ -1473,7 +1473,7 @@ export default {
           this.handleNearbyPosition({
             latitude: position.coords.latitude,
             longitude: position.coords.longitude
-          }, force)
+          }, force, userInitiated)
         },
         error => {
           if (this.nearbyDisposed) return
@@ -1499,7 +1499,7 @@ export default {
         }
       )
     },
-    handleNearbyPosition(position, force = false) {
+    handleNearbyPosition(position, force = false, refreshDepartures = false) {
       this.nearbyPosition = position
 
       const movedSignificantly = this.nearbyStopsPosition === undefined ||
@@ -1511,13 +1511,13 @@ export default {
         ) >= this.nearbyRefreshDistanceMetres
 
       if (force || movedSignificantly) {
-        this.getNearbyStops(position)
+        this.getNearbyStops(position, refreshDepartures)
         return
       }
 
       this.loadingNearbyStops = false
     },
-    getNearbyStops(position = this.nearbyPosition) {
+    getNearbyStops(position = this.nearbyPosition, refreshDepartures = false) {
       const point = `${position.longitude},${position.latitude}`
       const version = ++this.nearbyRequestVersion
 
@@ -1532,6 +1532,7 @@ export default {
           if (version !== this.nearbyRequestVersion) return
           this.nearbyStops = homeBoardStops(this.normaliseNearbyStops(response.data))
           this.nearbyStopsPosition = position
+          if (refreshDepartures) this.nearbyDepartureRefresh++
         })
         .catch(error => {
           if (version !== this.nearbyRequestVersion) return

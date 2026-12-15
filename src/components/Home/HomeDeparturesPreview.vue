@@ -1,73 +1,66 @@
 <template>
-  <section v-if="requestStops.length" class="ui-panel overflow-clip" aria-labelledby="home-next-departures">
-    <div class="flex min-h-11 items-center justify-between gap-2 border-b border-(--ui-divider) px-3 sm:px-5">
-      <h2 id="home-next-departures" class="ui-row-title min-w-0">Next departures</h2>
-      <button
-        type="button"
-        class="-mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-brand-blue hover:bg-brand-blue/10 disabled:opacity-50 dark:text-brand-blue-light"
-        :disabled="loading || !online"
-        title="Refresh departures"
-        aria-label="Refresh departures"
-        @click="load(true)"
-      >
-        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">refresh</span>
-      </button>
-    </div>
-    <LoadingState
-      v-if="loading && !rows.length && !boards.length"
-      title="Loading departures"
-      compact
-      bare
-      :rows="2"
-      :show-tabs="false"
-    />
-    <template v-else>
-      <div v-if="rows.length" class="divide-y divide-(--ui-divider)">
-        <router-link
-          v-for="row in rows"
-          :key="row.key"
-          :to="{ name: 'stops/view', params: { id: row.stop.PrimaryIdentifier } }"
-          class="grid min-h-12 grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-2 px-3 py-2.5 text-left transition hover:bg-(--ui-subtle) sm:gap-3 sm:px-5"
-        >
-          <ServiceIcon
-            v-if="row.departure.Journey?.Service?.ServiceName || row.departure.Journey?.Service?.BrandIcon"
-            :service="row.departure.Journey.Service"
-            :short="row.departure.Journey.Service.BrandDisplayMode === 'short'"
-            class="h-9 w-10 overflow-hidden rounded-lg px-1 text-sm [&_span.w-full]:truncate"
-          />
-          <span v-else class="ui-icon size-9">
-            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">departure_board</span>
-          </span>
-          <div class="min-w-0">
-            <p class="text-sm font-bold leading-tight text-(--ui-text) wrap-anywhere sm:text-base">
-              {{ row.departure.DestinationDisplay || 'Destination unavailable' }}
-            </p>
-            <p class="mt-0.5 text-xs leading-tight text-(--ui-muted) wrap-anywhere">
-              {{ row.stop.PrimaryName }}
-            </p>
-          </div>
-          <div class="text-right tabular-nums">
-            <p class="text-base font-bold leading-tight" :class="row.status.timeClass || 'text-(--ui-text)'" :title="row.clock">
-              {{ row.countdown || row.clock }}
-            </p>
-            <p v-if="row.status.label" class="mt-0.5 text-xs font-medium" :class="row.status.timeClass || 'text-(--ui-muted)'">
-              {{ row.status.label }}
-            </p>
-          </div>
-        </router-link>
-      </div>
-      <p v-else-if="loading" class="ui-body px-3 pb-3 sm:px-5" role="status">Checking the remaining stops…</p>
-      <p v-else-if="!online" class="ui-body px-3 pb-3 sm:px-5" role="status">Connect to see departures.</p>
-      <p v-else-if="!failures" class="ui-body px-3 pb-3 sm:px-5" role="status">No departures in the next hour.</p>
-      <Notice v-if="!loading && online && failures === requestStops.length" type="warning" role="status" class="mx-3 mb-3 sm:mx-5">
-        Departures are unavailable right now. Try refreshing.
-      </Notice>
-      <p v-else-if="!loading && online && failures" class="ui-body border-t border-(--ui-divider) px-3 py-2 sm:px-5" role="status">
-        {{ skippedBoardMessage }}
-      </p>
-      <p v-if="rows.length && stale && !loading" class="ui-body px-3 pb-3 sm:px-5" role="status">
-        {{ online ? 'Departure times may be out of date. Refresh to check again.' : 'Offline · departures may be out of date.' }}
-      </p>
+  <section v-if="active" class="ui-panel overflow-clip" aria-labelledby="home-next-departures">
+    <HomePanelHeader heading-id="home-next-departures" title="Next departures">
+      <slot name="actions" :loading="loading" />
+    </HomePanelHeader>
+    <slot name="location-status" />
+    <template v-if="requestStops.length">
+      <LoadingState
+        v-if="loading && !rows.length && !boards.length"
+        title="Loading departures"
+        compact
+        bare
+        :rows="2"
+        :show-tabs="false"
+      />
+      <template v-else>
+        <div v-if="rows.length" class="divide-y divide-(--ui-divider)">
+          <router-link
+            v-for="row in rows"
+            :key="row.key"
+            :to="{ name: 'stops/view', params: { id: row.stop.PrimaryIdentifier } }"
+            class="grid min-h-[3.625rem] grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-2 px-3 py-2.5 text-left transition hover:bg-(--ui-subtle) sm:gap-3 sm:px-5"
+          >
+            <ServiceIcon
+              v-if="row.departure.Journey?.Service?.ServiceName || row.departure.Journey?.Service?.BrandIcon"
+              :service="row.departure.Journey.Service"
+              :short="row.departure.Journey.Service.BrandDisplayMode === 'short'"
+              class="h-9 w-10 overflow-hidden rounded-lg px-1 text-sm [&_span.w-full]:truncate"
+            />
+            <span v-else class="ui-icon size-9">
+              <span class="material-symbols-outlined text-[19px]" aria-hidden="true">departure_board</span>
+            </span>
+            <div class="min-w-0">
+              <p class="text-sm font-bold leading-tight text-(--ui-text) wrap-anywhere sm:text-base">
+                {{ row.departure.DestinationDisplay || 'Destination unavailable' }}
+              </p>
+              <p class="mt-0.5 text-xs leading-tight text-(--ui-muted) wrap-anywhere">
+                {{ row.stop.PrimaryName }}
+              </p>
+            </div>
+            <div class="text-right tabular-nums">
+              <p class="text-base font-bold leading-tight" :class="row.status.timeClass || 'text-(--ui-text)'" :title="row.clock">
+                {{ row.countdown || row.clock }}
+              </p>
+              <p v-if="row.status.label" class="mt-0.5 text-xs font-medium" :class="row.status.timeClass || 'text-(--ui-muted)'">
+                {{ row.status.label }}
+              </p>
+            </div>
+          </router-link>
+        </div>
+        <p v-else-if="loading" class="ui-body px-3 pb-3 sm:px-5" role="status">Checking the remaining stops…</p>
+        <p v-else-if="!online" class="ui-body px-3 pb-3 sm:px-5" role="status">Connect to see departures.</p>
+        <p v-else-if="!failures" class="ui-body px-3 pb-3 sm:px-5" role="status">No departures in the next hour.</p>
+        <Notice v-if="!loading && online && failures === requestStops.length" type="warning" role="status" class="mx-3 mb-3 sm:mx-5">
+          Departures are unavailable right now. Try refreshing.
+        </Notice>
+        <p v-else-if="!loading && online && failures" class="ui-body border-t border-(--ui-divider) px-3 py-2 sm:px-5" role="status">
+          {{ skippedBoardMessage }}
+        </p>
+        <p v-if="rows.length && stale && !loading" class="ui-body px-3 pb-3 sm:px-5" role="status">
+          {{ online ? 'Departure times may be out of date. Refresh to check again.' : 'Offline · departures may be out of date.' }}
+        </p>
+      </template>
     </template>
   </section>
 </template>
@@ -78,6 +71,7 @@ import API from '@/API'
 import LoadingState from '@/components/LoadingState.vue'
 import Notice from '@/components/Notice.vue'
 import ServiceIcon from '@/components/ServiceIcon.vue'
+import HomePanelHeader from './HomePanelHeader.vue'
 import Pretty from '@/pretty'
 import { isConnected, subscribeToConnectivity } from '@/offline/connectivity'
 import { boardCountdown, boardDepartureStatus } from '@/components/Stops/boardTime.mjs'
@@ -90,8 +84,10 @@ const MANUAL_REFRESH_MIN_MS = 3000
 
 export default {
   name: 'HomeDeparturesPreview',
-  components: { LoadingState, Notice, ServiceIcon },
+  components: { HomePanelHeader, LoadingState, Notice, ServiceIcon },
   props: {
+    active: Boolean,
+    refreshKey: { type: Number, default: 0 },
     stops: { type: Array, default: () => [] },
     now: { type: Number, required: true }
   },
@@ -114,6 +110,9 @@ export default {
     },
     scopeKey() {
       return JSON.stringify(this.requestStops.map(stop => stop.PrimaryIdentifier).sort())
+    },
+    queryState() {
+      return { scope: this.scopeKey, refresh: this.refreshKey, active: this.active }
     },
     stale() {
       return !this.online || (this.updatedAt > 0 && this.now - this.updatedAt >= LIVE_LABEL_MAX_AGE_MS)
@@ -144,7 +143,11 @@ export default {
     }
   },
   watch: {
-    scopeKey() { this.load() }
+    queryState(next, previous) {
+      const refreshSameStops = Boolean(previous?.active && next.active &&
+        previous.scope === next.scope && previous.refresh !== next.refresh)
+      this.load(refreshSameStops)
+    }
   },
   mounted() {
     this.unsubscribeConnectivity = subscribeToConnectivity(online => {
@@ -185,7 +188,7 @@ export default {
       const cacheFresh = cached && Date.now() - cached.loadedAt < PREVIEW_CACHE_MS
       this.boards = cacheFresh ? withCurrentStops(cached.boards) : []
       this.updatedAt = cacheFresh ? cached.loadedAt : 0
-      if (!this.requestStops.length || !this.online || document.hidden || (!force && cacheFresh)) return
+      if (!this.active || !this.requestStops.length || !this.online || document.hidden || (!force && cacheFresh)) return
 
       const version = this.requestVersion
       const controller = new AbortController()
