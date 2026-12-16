@@ -83,9 +83,9 @@
             </span>
             <span
               class="tabular-nums"
-              :class="journey.RealtimeJourney?.Cancelled || pointCancelled(journeyPoints[index]) ? 'ui-time-cancelled line-through' : timelineTimes[index].colour"
+              :class="journey.RealtimeJourney?.Cancelled ? 'ui-time-cancelled line-through' : timelineTimes[index].colour"
             >
-              <span class="sr-only">{{ timelineTimes[index].label }}</span>
+              <span v-if="!timelineTimes[index].cancelled" class="sr-only">{{ timelineTimes[index].label }}</span>
               {{ timelineTimes[index].display }}
             </span>
           </span>
@@ -247,10 +247,10 @@
 
               <div class="min-w-14 text-right tabular-nums">
                 <div
-                  v-if="pointCancelled(point)"
+                  v-if="timelineTimes[index].cancelled && (!pointSetdownOnly(point) || pointCancelled(point))"
                   class="inline-flex rounded-md bg-red-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white"
                 >
-                  Cancelled
+                  {{ pointCancelled(point) ? 'Cancelled' : timelineTimes[index].label }}
                 </div>
                 <div v-else>
                   <div
@@ -529,6 +529,7 @@ import DetailedInformationRail from '@/components/DetailedInformationRail.vue'
 import DepartureTypeIcon from '@/components/DepartureTypeIcon.vue'
 import DatasourceAttributes from "@/components/DatasourceAttributes.vue"
 import EntityActionButtons from '@/components/EntityActionButtons.vue'
+import { callDirectionCancelled, callFullyCancelled } from './callCancellation.mjs'
 import ErrorState from '@/components/ErrorState.vue'
 import IconButton from '@/components/IconButton.vue'
 import LoadingState from '@/components/LoadingState.vue'
@@ -936,13 +937,14 @@ export default {
       const { point, atStop } = this.progress
       if (atStop && (point.lastOne || this.pointSetdownOnly(point))) return ''
       const time = this.pointTime(point, !atStop)
+      if (time.cancelled) return time.label
       if (time.display === '—') return ''
       return (atStop ? 'Departs ' : 'Arrives ') + time.display
     },
     timelineTimes() {
       return this.journeyPoints.map(point => {
         const time = this.pointTime(point)
-        return { ...time, arrivalSummary: this.pointArrivalSummary(point, time.display) }
+        return { ...time, arrivalSummary: this.pointArrivalSummary(point, time) }
       })
     },
     showDetailedInformationRail() {
@@ -1058,7 +1060,7 @@ export default {
       return `${count} coach${count === 1 ? '' : 'es'}`
     },
     pointCancelled(point) {
-      return point.realtime && point.realtime.Cancelled
+      return callFullyCancelled(point.realtime)
     },
     occupancyStatusText(status) {
       const labels = {
@@ -1123,6 +1125,10 @@ export default {
       return point.activity?.length == 1 && point.activity[0] == 'Setdown' && !point?.lastOne
     },
     pointTime(point, arrival = point.lastOne) {
+      if (callDirectionCancelled(point.realtime, arrival)) {
+        const label = arrival ? 'Arrival cancelled' : 'Departure cancelled'
+        return { display: label, label, colour: 'ui-time-cancelled', cancelled: true }
+      }
       const timezone = this.journey.DepartureTimezone
       const formatTime = value => value && value !== '0001-01-01T00:00:00Z' ? this.pretty.time(value, timezone) : ''
       const scheduledValue = arrival ? point.arrivalTime : point.departureTime
@@ -1166,7 +1172,8 @@ export default {
     pointArrivalSummary(point, departure) {
       if (point.lastOne || this.pointCancelled(point)) return ''
       const arrival = this.pointTime(point, true)
-      if (arrival.display === '—' || arrival.display === departure) return ''
+      if (arrival.cancelled) return arrival.label
+      if (arrival.display === '—' || (!departure.cancelled && arrival.display === departure.display)) return ''
       const arrived = (point === this.nextJourneyPoint && this.progress.atStop) ||
         (point.realtime?.TimeType === 'Historical' && arrival.isRealtime)
       return `${arrived ? 'Arrived' : 'Arrives'} ${arrival.display}`
