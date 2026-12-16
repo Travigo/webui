@@ -309,8 +309,8 @@
           <div class="mt-3 grid gap-2 sm:grid-cols-2">
             <router-link
               v-for="item in linkedJourneyItems"
-              :key="item.identifier"
-              :to="{ name: 'journeys/view', params: { id: item.identifier } }"
+              :key="item.label"
+              :to="item.to"
               :aria-label="`View ${item.label.toLowerCase()}`"
               class="flex min-h-14 items-center gap-3 rounded-xl bg-(--ui-panel) p-3 transition hover:bg-brand-blue/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
             >
@@ -512,6 +512,7 @@
 </template>
 
 <script>
+import { linkedJourneys } from './linkedJourneys.mjs'
 import { liveProgress } from './liveProgress.mjs'
 import { groupRailAllocations } from '@/railAllocations.mjs'
 import { railFormationChanges } from './formationChanges.mjs'
@@ -645,20 +646,7 @@ export default {
       }
     },
     linkedJourneyItems() {
-      return [
-        {
-          identifier: this.journey?.PreviousJourneyRef,
-          label: 'Previous journey',
-          description: 'The vehicle ran this journey before this one.',
-          icon: 'arrow_back'
-        },
-        {
-          identifier: this.journey?.NextJourneyRef,
-          label: 'Next journey',
-          description: 'The vehicle is scheduled to run this journey next.',
-          icon: 'arrow_forward'
-        }
-      ].filter(item => item.identifier)
+      return linkedJourneys(this.journey)
     },
     requestedServiceDate() {
       const date = Array.isArray(this.$route.query.date) ? this.$route.query.date[0] : this.$route.query.date
