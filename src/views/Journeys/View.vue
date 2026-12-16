@@ -134,6 +134,29 @@
       compact
     />
 
+    <section v-if="linkedJourneyItems.length" class="ui-panel px-3 py-2 sm:px-5" aria-labelledby="journey-workings-heading">
+      <h2 id="journey-workings-heading" class="text-sm font-bold text-(--ui-text)">{{ linkedJourneyItems.some(item => item.isWorking) ? 'Train workings' : 'Linked journeys' }}</h2>
+      <p v-if="linkedJourneyItems.some(item => item.isWorking)" class="mt-0.5 text-xs text-(--ui-muted)">Vehicle schedule, not a passenger connection.</p>
+      <ul class="mt-1 divide-y divide-(--ui-divider)">
+        <li v-for="item in linkedJourneyItems" :key="item.label">
+          <router-link
+            :to="item.to"
+            class="flex min-h-11 items-center gap-2 rounded-lg px-1 py-2 transition hover:bg-brand-blue/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
+          >
+            <span class="min-w-0 flex-1">
+              <span class="block text-xs font-semibold text-(--ui-muted)">{{ item.label }}</span>
+              <span v-if="item.route" class="block wrap-anywhere text-sm font-bold text-(--ui-text)">{{ item.route }}</span>
+              <span v-if="item.scheduled || item.liveLabel" class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs tabular-nums">
+                <span v-if="item.scheduled" class="text-(--ui-muted)">{{ item.scheduled }} scheduled<span v-if="item.dateLabel"> · {{ item.dateLabel }}</span></span>
+                <span v-if="item.liveLabel" class="font-semibold" :class="item.cancelled ? 'ui-time-cancelled' : item.delayed ? 'ui-time-delayed' : 'text-(--ui-text)'">{{ item.liveLabel }}</span>
+              </span>
+            </span>
+            <span class="material-symbols-outlined shrink-0 text-[18px] text-(--ui-muted)" aria-hidden="true">chevron_right</span>
+          </router-link>
+        </li>
+      </ul>
+    </section>
+
     <section ref="journeyPanel" class="ui-panel">
       <div class="sticky top-0 z-20 flow-root rounded-t-2xl border-b border-(--ui-divider) bg-(--ui-panel) pb-1">
         <TabBar :key="$route.path" :tabs="tabs" :model-value="currentTab" :storage-key="`journey:${$route.path}`" @update:model-value="changeTab" />
@@ -303,26 +326,6 @@
           :legacy-wheelchair-status="journeyWheelchairStatus"
           compact
         />
-
-        <section v-if="linkedJourneyItems.length" class="rounded-xl border border-(--ui-divider) bg-(--ui-subtle) p-4">
-          <h2 class="text-sm font-bold text-(--ui-text)">Linked journeys</h2>
-          <div class="mt-3 grid gap-2 sm:grid-cols-2">
-            <router-link
-              v-for="item in linkedJourneyItems"
-              :key="item.label"
-              :to="item.to"
-              :aria-label="`View ${item.label.toLowerCase()}`"
-              class="flex min-h-14 items-center gap-3 rounded-xl bg-(--ui-panel) p-3 transition hover:bg-brand-blue/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
-            >
-              <span class="material-symbols-outlined shrink-0 text-[20px] text-brand-blue dark:text-brand-blue-light" aria-hidden="true">{{ item.icon }}</span>
-              <span class="min-w-0 flex-1">
-                <span class="block text-sm font-bold text-(--ui-text)">{{ item.label }}</span>
-                <span class="block text-xs text-(--ui-muted)">{{ item.description }}</span>
-              </span>
-              <span class="material-symbols-outlined shrink-0 text-[18px] text-(--ui-muted)" aria-hidden="true">chevron_right</span>
-            </router-link>
-          </div>
-        </section>
 
         <section
           v-if="journey?.RealtimeJourney?.ActivelyTracked && realtimeLastUpdatedAt"
@@ -646,7 +649,9 @@ export default {
       }
     },
     linkedJourneyItems() {
-      return linkedJourneys(this.journey)
+      return linkedJourneys(this.journey, {
+        serviceDate: this.journeyServiceDate, now: this.currentTime, fromCache: this.journeyFromCache
+      })
     },
     requestedServiceDate() {
       const date = Array.isArray(this.$route.query.date) ? this.$route.query.date[0] : this.$route.query.date

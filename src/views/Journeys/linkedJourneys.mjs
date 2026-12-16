@@ -1,6 +1,10 @@
+import { DateTime } from 'luxon'
+
+const clock = iso => DateTime.fromISO(iso || '', { setZone: true })
+
 // The related service day can differ from the one currently on screen.
-// Undated static working references keep their original routing behaviour.
-export function linkedJourneys(journey) {
+// Undated static references keep their original routing behaviour.
+export function linkedJourneys(journey, { serviceDate, now = Date.now(), fromCache = false } = {}) {
   const links = []
   for (const direction of ['Previous', 'Next']) {
     const id = journey?.[direction + 'JourneyRef']
@@ -8,14 +12,32 @@ export function linkedJourneys(journey) {
     const date = journey[direction + 'JourneyDate']
     const to = { name: 'journeys/view', params: { id } }
     if (date) to.query = { date }
-    const previous = direction === 'Previous'
+
+    const working = journey[direction + 'Working']
+    const scheduled = clock(working?.ScheduledDeparture)
+    const showDate = scheduled.isValid && (!serviceDate || scheduled.toISODate() !== serviceDate)
+    const live = working?.Live
+    const fresh = !fromCache && live && Date.parse(live.ValidUntil) > now
+    const liveTime = clock(live?.Departure)
+    const delayed = Boolean(fresh && scheduled.isValid && liveTime.isValid &&
+      liveTime.diff(scheduled, 'minutes').minutes >= 1)
+    const delay = delayed ? ` (+${Math.floor(liveTime.diff(scheduled, 'minutes').minutes)} min)` : ''
+    const cancelled = Boolean(fresh && live.Status === 'cancelled')
+    let liveLabel = ''
+    if (cancelled) liveLabel = 'Cancelled'
+    else if (fresh && liveTime.isValid && live.Status === 'departed') liveLabel = `${liveTime.toFormat('HH:mm')} departed${delay}`
+    else if (fresh && liveTime.isValid && live.Status === 'expected') liveLabel = `${liveTime.toFormat('HH:mm')} expected${delay}`
+
     links.push({
       to,
-      label: direction + ' journey',
-      description: previous
-        ? 'The vehicle is scheduled to run this journey beforehand.'
-        : 'The vehicle is scheduled to run this journey next.',
-      icon: previous ? 'arrow_back' : 'arrow_forward'
+      isWorking: Boolean(date),
+      label: direction + (date ? ' working' : ' journey'),
+      route: [working?.Origin, working?.Destination].filter(Boolean).join(' → '),
+      scheduled: scheduled.isValid ? scheduled.toFormat('HH:mm') : '',
+      dateLabel: showDate ? scheduled.toFormat('d LLL') : '',
+      liveLabel,
+      cancelled,
+      delayed
     })
   }
   return links
