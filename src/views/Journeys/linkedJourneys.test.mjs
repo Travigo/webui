@@ -54,3 +54,43 @@ test('confirmed cancellation stays a row, and no live data never claims on time'
   assert.equal(row.dateLabel, '')
   assert.equal(row.to.params.id, 'after')
 })
+
+test('a Darwin next working overrides only its own direction and uses its own service date', () => {
+  const tomorrow = '2026-12-17'
+  const now = Date.parse('2026-12-16T21:24:00Z')
+  const journey = {
+    PreviousJourneyRef: 'previous', PreviousJourneyDate: '2026-12-16',
+    NextJourneyRef: 'timetable-next', NextJourneyDate: '2026-12-16',
+    RealtimeJourney: {
+      NextJourneyRef: 'live-next', NextJourneyDate: tomorrow,
+      NextWorkingValidUntil: '2026-12-18T00:00:00Z',
+      NextWorking: { Origin: 'Brighton', Destination: 'Cambridge' }
+    }
+  }
+  const [previous, next] = linkedJourneys(journey, { now })
+  assert.equal(previous.to.params.id, 'previous')
+  assert.equal(next.to.params.id, 'live-next')
+  assert.equal(next.to.query.date, tomorrow)
+  assert.equal(next.route, 'Brighton → Cambridge')
+  assert.equal(linkedJourneys(journey, { now: Date.parse('2026-12-19T00:00:00Z') })[1].to.params.id, 'timetable-next')
+})
+
+test('only a matching dated pairing and location withdraws a timetable link', () => {
+  const now = Date.parse('2026-12-16T12:00:00Z')
+  const until = '2026-12-18T00:00:00Z'
+  const journey = {
+    PreviousJourneyRef: 'a', PreviousJourneyDate: '2026-12-16',
+    NextJourneyRef: 'b', NextJourneyDate: '2026-12-16', NextWorkingLocations: ['LOC'],
+    RealtimeJourney: {
+      RemovedWorkings: [
+        { Next: true, JourneyRef: 'b', JourneyDate: '2026-12-15', Location: 'LOC', ValidUntil: until },
+        { Next: true, JourneyRef: 'b', JourneyDate: '2026-12-16', Location: 'OTHER', ValidUntil: until },
+        { Next: true, JourneyRef: 'c', JourneyDate: '2026-12-16', Location: 'LOC', ValidUntil: until }
+      ]
+    }
+  }
+  assert.equal(linkedJourneys(journey, { now }).length, 2)
+  journey.RealtimeJourney.RemovedWorkings.push({ Next: true, JourneyRef: 'b', JourneyDate: '2026-12-16', Location: 'LOC', ValidUntil: until })
+  assert.deepEqual(linkedJourneys(journey, { now }).map(row => row.to.params.id), ['a'])
+  assert.equal(linkedJourneys(journey, { now: Date.parse('2026-12-19T00:00:00Z') }).length, 2)
+})
