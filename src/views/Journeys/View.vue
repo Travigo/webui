@@ -134,29 +134,6 @@
       compact
     />
 
-    <section v-if="linkedJourneyItems.length" class="ui-panel px-3 py-2 sm:px-5" aria-labelledby="journey-workings-heading">
-      <h2 id="journey-workings-heading" class="text-sm font-bold text-(--ui-text)">{{ linkedJourneyItems.some(item => item.isWorking) ? 'Train workings' : 'Linked journeys' }}</h2>
-      <p v-if="linkedJourneyItems.some(item => item.isWorking)" class="mt-0.5 text-xs text-(--ui-muted)">Vehicle schedule, not a passenger connection.</p>
-      <ul class="mt-1 divide-y divide-(--ui-divider)">
-        <li v-for="item in linkedJourneyItems" :key="item.label">
-          <router-link
-            :to="item.to"
-            class="flex min-h-11 items-center gap-2 rounded-lg px-1 py-2 transition hover:bg-brand-blue/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
-          >
-            <span class="min-w-0 flex-1">
-              <span class="block text-xs font-semibold text-(--ui-muted)">{{ item.label }}</span>
-              <span v-if="item.route" class="block wrap-anywhere text-sm font-bold text-(--ui-text)">{{ item.route }}</span>
-              <span v-if="item.scheduled || item.liveLabel" class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs tabular-nums">
-                <span v-if="item.scheduled" class="text-(--ui-muted)">{{ item.scheduled }} scheduled<span v-if="item.dateLabel"> · {{ item.dateLabel }}</span></span>
-                <span v-if="item.liveLabel" class="font-semibold" :class="item.cancelled ? 'ui-time-cancelled' : item.delayed ? 'ui-time-delayed' : 'text-(--ui-text)'">{{ item.liveLabel }}</span>
-              </span>
-            </span>
-            <span class="material-symbols-outlined shrink-0 text-[18px] text-(--ui-muted)" aria-hidden="true">chevron_right</span>
-          </router-link>
-        </li>
-      </ul>
-    </section>
-
     <section ref="journeyPanel" class="ui-panel">
       <div class="sticky top-0 z-20 flow-root rounded-t-2xl border-b border-(--ui-divider) bg-(--ui-panel) pb-1">
         <TabBar :key="$route.path" :tabs="tabs" :model-value="currentTab" :storage-key="`journey:${$route.path}`" @update:model-value="changeTab" />
@@ -326,6 +303,31 @@
           :legacy-wheelchair-status="journeyWheelchairStatus"
           compact
         />
+
+        <section v-if="linkedJourneyItems.length" class="border-t border-(--ui-divider) pt-3" aria-labelledby="journey-workings-heading">
+          <h2 id="journey-workings-heading" class="text-sm font-bold text-(--ui-text)">{{ linkedJourneyItems.some(item => item.isWorking) ? 'Train workings' : 'Linked journeys' }}</h2>
+          <p v-if="linkedJourneyItems.some(item => item.isWorking)" class="mt-0.5 text-xs text-(--ui-muted)">Vehicle workings, not passenger connections.</p>
+          <ul class="mt-1 divide-y divide-(--ui-divider)">
+            <li v-for="item in linkedJourneyItems" :key="item.label">
+              <router-link
+                :to="item.to"
+                class="flex min-h-11 items-center gap-2 rounded-sm py-1.5 transition hover:text-brand-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
+              >
+                <span class="min-w-0 flex-1">
+                  <span class="block wrap-anywhere text-xs">
+                    <span class="font-medium text-(--ui-muted)">{{ item.label }}</span>
+                    <template v-if="item.route"><span aria-hidden="true"> · </span><span class="font-semibold text-(--ui-text)">{{ item.route }}</span></template>
+                  </span>
+                  <span v-if="item.scheduled || item.liveLabel" class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs tabular-nums">
+                    <span v-if="item.scheduled" class="text-(--ui-muted)">{{ item.scheduled }} scheduled<span v-if="item.dateLabel"> · {{ item.dateLabel }}</span></span>
+                    <span v-if="item.liveLabel" class="font-semibold" :class="item.cancelled ? 'ui-time-cancelled' : item.delayed ? 'ui-time-delayed' : 'text-(--ui-text)'">{{ item.liveLabel }}</span>
+                  </span>
+                </span>
+                <span class="material-symbols-outlined shrink-0 text-[18px] text-(--ui-muted)" aria-hidden="true">chevron_right</span>
+              </router-link>
+            </li>
+          </ul>
+        </section>
 
         <section
           v-if="journey?.RealtimeJourney?.ActivelyTracked && realtimeLastUpdatedAt"
