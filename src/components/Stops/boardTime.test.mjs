@@ -35,6 +35,8 @@ test('live times share a green colour, with a separate label for lower confidenc
 
 test('legacy delays, cancellations and timetable-only rows keep their colours', () => {
   assert.deepEqual(boardDepartureStatus({ Type: 'Estimated' }), { label: 'Delayed', timeClass: 'ui-time-delayed' })
+  assert.deepEqual(boardDepartureStatus({ Type: 'Estimated', Delayed: true }), { label: 'Delayed', timeClass: 'ui-time-delayed' })
+  assert.deepEqual(boardDepartureStatus({ Type: 'Estimated', Delayed: false }), { label: 'Live estimate', timeClass: 'ui-time-live' })
   assert.deepEqual(boardDepartureStatus({ Type: 'Cancelled', Delayed: true }), {
     label: 'Cancelled', timeClass: 'ui-time-cancelled line-through decoration-2'
   })

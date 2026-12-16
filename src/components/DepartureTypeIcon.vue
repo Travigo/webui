@@ -5,12 +5,15 @@
   <span class="text-xs text-green-700 material-symbols-outlined" v-else-if="this.journeyDepartureType == 'RealtimeTracked'">
     rss_feed
   </span>
+  <span class="text-xs ui-time-live material-symbols-outlined" v-else-if="this.journeyDepartureType == 'LiveEstimate'" title="Live estimate" aria-label="Live estimate">
+    rss_feed
+  </span>
   <span class="text-xs text-gray-600 dark:text-gray-400 material-symbols-outlined" v-else-if="this.journeyDepartureType == 'Scheduled'">
     schedule
   </span>
   <span
     class="text-xs text-amber-600 dark:text-amber-300 material-symbols-outlined"
-    v-else-if="this.journeyDepartureType == 'Estimated'"
+    v-else-if="this.journeyDepartureType == 'Delayed'"
     title="Delayed"
     aria-label="Delayed"
   >
@@ -22,6 +25,8 @@
 </template>
 
 <script>
+import { boardDepartureStatus } from './Stops/boardTime.mjs'
+
 export default {
   props: {
     journey: {},
@@ -43,17 +48,9 @@ export default {
           return 'Scheduled'
         }
       } else if (this.departure !== undefined) {
-        if (this.departure.Type == 'RealtimeTracked' && this.departure.Journey.RealtimeJourney?.Reliability == 'LocationWithoutTrack') {
-          return 'RealtimeTrackedUnreliable'
-        } else if (this.departure.Type == 'RealtimeTracked') {
-          return 'RealtimeTracked'
-        } else if (this.departure.Type == 'Scheduled') {
-          return 'Scheduled'
-        } else if (this.departure.Type == 'Estimated') {
-          return 'Estimated'
-        } else if (this.departure.Type == 'Cancelled') {
-          return 'Cancelled'
-        }
+        const { label } = boardDepartureStatus(this.departure)
+        return { Cancelled: 'Cancelled', Delayed: 'Delayed', Live: 'RealtimeTracked',
+          'Live estimate': 'LiveEstimate', Scheduled: 'Scheduled' }[label]
       } else {
         return 'Scheduled'
       }

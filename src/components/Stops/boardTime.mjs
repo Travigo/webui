@@ -17,9 +17,12 @@ export function boardDepartureStatus(departure) {
   if (departure.Type === 'Cancelled') {
     return { label: 'Cancelled', timeClass: 'ui-time-cancelled line-through decoration-2' }
   }
-  // Estimated is the legacy delay signal; newer boards set Delayed explicitly.
-  if (departure.Delayed === true || departure.Type === 'Estimated') {
+  // Only older payloads without a delay flag used Estimated to mean delayed.
+  if (departure.Delayed === true || (departure.Type === 'Estimated' && departure.Delayed == null)) {
     return { label: 'Delayed', timeClass: 'ui-time-delayed' }
+  }
+  if (departure.Type === 'Estimated') {
+    return { label: 'Live estimate', timeClass: 'ui-time-live' }
   }
   if (departure.Type === 'RealtimeTracked') {
     const lowConfidence = departure.Journey?.RealtimeJourney?.Reliability === 'LocationWithoutTrack'
