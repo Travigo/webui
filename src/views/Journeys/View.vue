@@ -136,7 +136,7 @@
 
     <section ref="journeyPanel" class="ui-panel">
       <div class="sticky top-0 z-20 flow-root rounded-t-2xl border-b border-(--ui-divider) bg-(--ui-panel) pb-1">
-        <TabBar :key="$route.path" :tabs="tabs" :model-value="currentTab" :storage-key="`journey:${$route.path}`" @update:model-value="changeTab" />
+        <TabBar :key="$route.path" :tabs="tabs" :model-value="currentTab" :persist="false" @update:model-value="changeTab" />
       </div>
 
       <Transition name="ui-fade" @leave="(_, remove) => remove()">
@@ -517,6 +517,7 @@
 </template>
 
 <script>
+import { journeyTab, journeyTabQuery } from '@/detailTabs.mjs'
 import { linkedJourneys } from './linkedJourneys.mjs'
 import { liveProgress } from './liveProgress.mjs'
 import { groupRailAllocations } from '@/railAllocations.mjs'
@@ -580,7 +581,6 @@ export default {
       expandInactiveStops: false,
       hasHiddenStops: false,
 
-      currentTab: "timeline",
       tabs: [
         {
           id: "timeline",
@@ -615,6 +615,9 @@ export default {
     ServiceAlertList
   },
   computed: {
+    currentTab() {
+      return journeyTab(this.$route.query)
+    },
     journeyTitle() {
       if (this.journey?.DestinationDisplay) {
         return this.journey.DestinationDisplay
@@ -979,13 +982,6 @@ export default {
     }
   },
   watch: {
-    '$route.path'(path, previous) {
-      if (path !== previous) {
-        sessionStorage.removeItem(`journey:${previous}`)
-        sessionStorage.removeItem(`journey:${path}`)
-        this.currentTab = 'timeline'
-      }
-    },
     journeyResourceKey() {
       if (this.$route.name !== 'journeys/view') return
       this.journey = null
@@ -996,7 +992,6 @@ export default {
       this.doorSideLoading = {}
       this.expandInactiveStops = false
       this.loadingRealtime = false
-      this.currentTab = 'timeline'
       this.retryJourney()
     }
   },
@@ -1568,10 +1563,13 @@ export default {
           // this.error = error
         })
     },
-    changeTab(newTab) {
-      if (this.currentTab === newTab) return
-      this.currentTab = newTab
-      this.$nextTick(() => {
+    async changeTab(newTab) {
+      if (this.currentTab === newTab || !this.tabs.some(tab => tab.id === newTab)) return
+      await this.$router.replace({
+        query: journeyTabQuery(this.$route.query, newTab),
+        hash: this.$route.hash
+      })
+      await this.$nextTick(() => {
         const panel = this.$refs.journeyPanel
         if (panel?.getBoundingClientRect().top < 0) panel.scrollIntoView({ block: 'start' })
       })
@@ -1584,8 +1582,7 @@ export default {
     },
     async jumpToNextStop() {
       if (this.currentTab !== 'timeline') {
-        this.changeTab('timeline')
-        await this.$nextTick()
+        await this.changeTab('timeline')
       }
       const nextStop = document.getElementById('journey-next-stop')
       if (!nextStop) return
@@ -1631,7 +1628,6 @@ export default {
     document.addEventListener('visibilitychange', this.handleVisibilityChange)
   },
   beforeRouteLeave() {
-    sessionStorage.removeItem(`journey:${this.$route.path}`)
     this.stopPolling()
   },
   beforeUnmount() {

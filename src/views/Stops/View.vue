@@ -114,9 +114,9 @@
       :board-reference-time="boardReferenceTime"
       :now="displayedTimes[currentTab] || $route.query.datetime ? undefined : currentTime"
       :show-details="false"
-      :storage-key="`stop:${$route.path}`"
+      :persist="false"
       show-map
-      v-model="currentTab"
+      :model-value="currentTab"
       @tab-change="changeTab"
       @retry-departures="getDepartures"
       @retry-arrivals="getArrivals"
@@ -348,6 +348,7 @@
 </template>
 
 <script>
+import { stopTab, stopTabQuery } from '@/detailTabs.mjs'
 import ServiceIcon from '@/components/ServiceIcon.vue'
 import AccessibilityInformation from '@/components/AccessibilityInformation.vue'
 import Alert from '@/components/Alert.vue'
@@ -449,7 +450,6 @@ export default {
       amenityModalOpen: false,
       selectedAmenityKey: null,
 
-      currentTab: "departures",
       displayedTimes: { departures: '', arrivals: '' },
       boardRequestId: 0,
       boardAbort: null,
@@ -476,6 +476,9 @@ export default {
     StationMap
   },
   computed: {
+    currentTab() {
+      return stopTab(this.$route.query)
+    },
     boardReferenceTime() {
       return this.displayedTimes[this.currentTab] || this.currentTime
     },
@@ -560,13 +563,6 @@ export default {
     detailsOpen(open) {
       localStorage.setItem(detailsOpenStorageKey, String(open))
     },
-    '$route.path'(path, previous) {
-      if (path !== previous) {
-        sessionStorage.removeItem(`stop:${previous}`)
-        sessionStorage.removeItem(`stop:${path}`)
-        this.currentTab = this.$route.query.board === 'arrivals' ? 'arrivals' : 'departures'
-      }
-    },
     '$route.params.id'(id, previous) {
       if (id === previous) return
       this.boardAbort?.abort(); this.boardRequestId++
@@ -577,10 +573,11 @@ export default {
       this.osmStop = null; this.loadingOSMStop = false; this.stopDetails = {}; this.serviceAlerts = []
       this.getData()
     },
-    '$route.query'(next, previous) {
-      if ((next.datetime || '') === (previous.datetime || '') && (next.board || 'departures') === (previous.board || 'departures')) return
-      const board = next.board === 'arrivals' ? 'arrivals' : 'departures'
-      if (this.currentTab !== 'map') { this.currentTab = board; this.loadBoard(board) }
+    '$route'(next, previous) {
+      if (next.path !== previous.path) return
+      const tab = stopTab(next.query)
+      if (tab === stopTab(previous.query) && (next.query.datetime || '') === (previous.query.datetime || '')) return
+      this.refreshView(tab)
     }
   },
   methods: {
@@ -766,10 +763,13 @@ export default {
       }
     },
     changeTab(tab) {
-      if (tab === 'map') { this.getOSMStop(); return }
-      const selected = this.$route.query.board === 'arrivals' ? 'arrivals' : 'departures'
-      if (selected !== tab) this.$router.push({ query: { ...this.$route.query, board: tab } })
-      else if (this[tab] === null || this.displayedTimes[tab] !== (this.$route.query.datetime || '')) this.loadBoard(tab)
+      if (this.currentTab === tab) {
+        if (tab === 'map' || this[tab] === null || this.displayedTimes[tab] !== (this.$route.query.datetime || '')) this.refreshView(tab)
+        return
+      }
+      const location = { query: stopTabQuery(this.$route.query, tab), hash: this.$route.hash }
+      if (tab === 'map') this.$router.replace(location)
+      else this.$router.push(location)
     },
     selectTime(datetime) {
       const query = { ...this.$route.query, board: this.currentTab, datetime }; delete query.cursor
@@ -996,7 +996,6 @@ export default {
     }
   },
   mounted () {
-    this.currentTab = this.$route.query.board === 'arrivals' ? 'arrivals' : 'departures'
     if (this.$route.query.cursor) { const query = { ...this.$route.query }; delete query.cursor; this.$router.replace({ query }) }
     this.getData()
     this.refreshTimer = setInterval(this.pollView, 30000)
@@ -1006,7 +1005,6 @@ export default {
     document.addEventListener('pointerdown', this.handlePlannerOutsidePointer, true)
   },
   beforeRouteLeave() {
-    sessionStorage.removeItem(`stop:${this.$route.path}`)
     this.stopPolling()
   },
   beforeUnmount() {

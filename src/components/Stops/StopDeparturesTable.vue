@@ -9,6 +9,7 @@
         :tabs="tabs"
         :model-value="activeTab"
         :storage-key="storageKey"
+        :persist="persist"
         @update:model-value="changeTab"
       />
 
@@ -126,6 +127,10 @@ export default {
     showMap: {
       type: Boolean,
       default: false
+    },
+    persist: {
+      type: Boolean,
+      default: true
     },
     storageKey: {
       type: String,
