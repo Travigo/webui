@@ -1,3 +1,5 @@
+import { DateTime } from 'luxon'
+
 export const HOME_BOARD_STOP_LIMIT = 5
 export const HOME_BOARD_ROW_LIMIT = 6
 const HOME_BOARD_WINDOW_MS = 60 * 60 * 1000
@@ -70,4 +72,20 @@ export function mergeHomeDepartures(boards, now, limit = HOME_BOARD_ROW_LIMIT) {
     seen.add(row.key)
     return true
   }).slice(0, limit)
+}
+
+// The journey run date can differ from the local boarding day after midnight
+// or when a delayed service slips into the next day. Prefer the board's date.
+export function homeDepartureJourneyRoute({ departure, stop, time }) {
+  const id = departure?.Journey?.PrimaryIdentifier
+  if (typeof id !== 'string' || !id.trim()) return undefined
+
+  const boardDate = departure.ServiceDate
+  const hasBoardDate = typeof boardDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(boardDate) &&
+    DateTime.fromISO(boardDate, { zone: 'UTC' }).isValid
+  const date = hasBoardDate ? boardDate : (
+    Number.isFinite(time) ? DateTime.fromMillis(time, { zone: stop?.Timezone || 'UTC' }).toISODate() : null
+  )
+
+  return { name: 'journeys/view', params: { id }, ...(date ? { query: { date } } : {}) }
 }

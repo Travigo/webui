@@ -15,11 +15,13 @@
       />
       <template v-else>
         <div v-if="rows.length" class="divide-y divide-(--ui-divider)">
-          <router-link
+          <component
             v-for="row in rows"
+            :is="row.journeyRoute ? 'router-link' : 'div'"
             :key="row.key"
-            :to="{ name: 'stops/view', params: { id: row.stop.PrimaryIdentifier } }"
-            class="grid min-h-[3.625rem] grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-2 px-3 py-2.5 text-left transition hover:bg-(--ui-subtle) sm:gap-3 sm:px-5"
+            :to="row.journeyRoute"
+            class="grid min-h-[3.625rem] grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-2 px-3 py-2.5 text-left sm:gap-3 sm:px-5"
+            :class="{ 'transition hover:bg-(--ui-subtle)': row.journeyRoute }"
           >
             <ServiceIcon
               v-if="row.departure.Journey?.Service?.ServiceName || row.departure.Journey?.Service?.BrandIcon"
@@ -46,7 +48,7 @@
                 {{ row.status.label }}
               </p>
             </div>
-          </router-link>
+          </component>
         </div>
         <p v-else-if="loading" class="ui-body px-3 pb-3 sm:px-5" role="status">Checking the remaining stops…</p>
         <p v-else-if="!online" class="ui-body px-3 pb-3 sm:px-5" role="status">Connect to see departures.</p>
@@ -75,7 +77,7 @@ import HomePanelHeader from './HomePanelHeader.vue'
 import Pretty from '@/pretty'
 import { isConnected, subscribeToConnectivity } from '@/offline/connectivity'
 import { boardCountdown, boardDepartureStatus } from '@/components/Stops/boardTime.mjs'
-import { HOME_BOARD_ROW_LIMIT, homeBoardStops, loadHomeBoards, mergeHomeDepartures } from './homeDepartureBoards.mjs'
+import { HOME_BOARD_ROW_LIMIT, homeBoardStops, homeDepartureJourneyRoute, loadHomeBoards, mergeHomeDepartures } from './homeDepartureBoards.mjs'
 
 const PREVIEW_CACHE_MS = 30000
 const LIVE_LABEL_MAX_AGE_MS = 90000
@@ -123,6 +125,7 @@ export default {
         const clock = Pretty.time(row.departure.Time, row.stop.Timezone || 'UTC')
         return {
           ...row,
+          journeyRoute: homeDepartureJourneyRoute(row),
           clock,
           countdown: boardCountdown(row.time, now),
           status: this.stale ? { label: 'Last checked', timeClass: '' } : boardDepartureStatus(row.departure)

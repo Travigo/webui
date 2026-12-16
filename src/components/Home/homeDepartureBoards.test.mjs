@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { homeBoardStops, loadHomeBoards, mergeHomeDepartures } from './homeDepartureBoards.mjs'
+import { homeBoardStops, homeDepartureJourneyRoute, loadHomeBoards, mergeHomeDepartures } from './homeDepartureBoards.mjs'
 
 const stop = PrimaryIdentifier => ({ PrimaryIdentifier })
 const fixtureTime = Date.parse('2026-12-16T07:50:00Z')
@@ -76,4 +76,29 @@ test('changing scope aborts queued stop lookups', async () => {
   })
   assert.deepEqual(called, ['1', '2'])
   assert.equal(updated, false)
+})
+
+test('opens the selected journey, preserving its service date after midnight', () => {
+  const time = Date.parse('2026-12-17T00:15:00Z')
+  const [row] = mergeHomeDepartures([board('boarding-stop', [{
+    Time: new Date(time).toISOString(), Type: 'Scheduled', ServiceDate: '2026-12-16',
+    Journey: { PrimaryIdentifier: 'gb-rail-P95449:261214:P' }
+  }])], time)
+  assert.deepEqual(homeDepartureJourneyRoute(row), {
+    name: 'journeys/view', params: { id: 'gb-rail-P95449:261214:P' }, query: { date: '2026-12-16' }
+  })
+})
+
+test('uses the stop-local calendar date for an older board with no service date', () => {
+  const route = homeDepartureJourneyRoute({
+    departure: { Journey: { PrimaryIdentifier: 'next-bus' } },
+    stop: { Timezone: 'Europe/London' },
+    time: Date.parse('2026-07-16T23:15:00Z')
+  })
+  assert.deepEqual(route, { name: 'journeys/view', params: { id: 'next-bus' }, query: { date: '2026-07-17' } })
+})
+
+test('does not turn a departure without an identifiable journey into a stop link', () => {
+  assert.equal(homeDepartureJourneyRoute({ departure: {}, stop: stop('boarding-stop'), time: fixtureTime }), undefined)
+  assert.equal(homeDepartureJourneyRoute({ departure: { Journey: { PrimaryIdentifier: ' ' } } }), undefined)
 })
