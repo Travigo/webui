@@ -66,10 +66,16 @@ export function journeyStops(path = []) {
   return [...stops.values()]
 }
 
-export function draftRules(subject, events, alerts, stops, days) {
+export function serviceDateLabel(date) {
+  return new Date(date + 'T00:00:00Z').toLocaleDateString('en-GB', {
+    timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'
+  })
+}
+
+export function draftRules(subject, events, alerts, stops, days, serviceDate = '') {
   const daysOfWeek = NOTIFICATION_DAYS_OF_WEEK.filter(day => days.includes(day))
   const rules = events.map(realtimeJourneyEvent => ({
-    ...subject,
+    ...subject, serviceDate,
     notificationType: 'realtime-journey',
     values: {
       realtimeJourneyEvent, daysOfWeek,
@@ -77,7 +83,7 @@ export function draftRules(subject, events, alerts, stops, days) {
     }
   }))
   if (alerts.length) rules.push({
-    ...subject,
+    ...subject, serviceDate,
     notificationType: 'service-alert',
     values: { serviceAlertTypes: [...alerts], daysOfWeek }
   })
@@ -86,7 +92,8 @@ export function draftRules(subject, events, alerts, stops, days) {
 
 export function sameRule(a, b) {
   if (a.entityType !== b.entityType || a.entityIdentifier !== b.entityIdentifier ||
-      a.notificationType !== b.notificationType || !sameSelection(a.values.daysOfWeek, b.values.daysOfWeek)) return false
+      a.notificationType !== b.notificationType || (a.serviceDate || '') !== (b.serviceDate || '') ||
+      (!a.serviceDate && !sameSelection(a.values.daysOfWeek, b.values.daysOfWeek))) return false
   if (a.notificationType === 'service-alert') {
     const types = rule => rule.values.serviceAlertTypes.length ? rule.values.serviceAlertTypes : SERVICE_ALERT_TYPE_OPTIONS.map(option => option.value)
     return sameSelection(types(a), types(b))
@@ -117,12 +124,14 @@ function normaliseDaysOfWeek(days) {
 
 export function subscriptionValuesForNotificationRule(rule) {
   const values = referenceValues(rule)
-  const daysOfWeek = normaliseDaysOfWeek(rule.values?.daysOfWeek)
+  const schedule = rule.serviceDate
+    ? { serviceDate: rule.serviceDate }
+    : { daysOfWeek: normaliseDaysOfWeek(rule.values?.daysOfWeek) }
 
   if (rule.notificationType === 'service-alert') {
     return {
       eventType: SERVICE_ALERT_CREATED,
-      daysOfWeek,
+      ...schedule,
       values: {
         ...values,
         ServiceAlertTypes: [...new Set(rule.values?.serviceAlertTypes || [])]
@@ -134,7 +143,7 @@ export function subscriptionValuesForNotificationRule(rule) {
 
   return {
     eventType,
-    daysOfWeek,
+    ...schedule,
     values: {
       ...values,
       ...(PLATFORM_EVENT_TYPES.has(eventType)
@@ -149,6 +158,7 @@ export function notificationRuleForSubscription(subscription) {
 
   if (subscription.eventType === SERVICE_ALERT_CREATED) {
     return {
+      serviceDate: subscription.serviceDate || '',
       notificationType: 'service-alert',
       values: {
         serviceAlertTypes: storedValues.ServiceAlertTypes || [],
@@ -158,6 +168,7 @@ export function notificationRuleForSubscription(subscription) {
   }
 
   return {
+    serviceDate: subscription.serviceDate || '',
     notificationType: 'realtime-journey',
     values: {
       realtimeJourneyEvent: subscription.eventType || '',

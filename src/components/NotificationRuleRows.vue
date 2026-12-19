@@ -3,7 +3,7 @@
     <li v-for="rule in rules" :key="rule.id" class="flex flex-wrap items-center gap-x-3 py-2 text-sm">
       <div class="min-w-0 flex-1 basis-44 [overflow-wrap:anywhere]">
         <p class="font-bold">{{ trigger(rule) }}</p>
-        <p class="ui-meta">{{ schedule(rule) }}</p>
+        <p class="ui-meta"><span v-if="rule.serviceDate" class="font-bold text-brand-blue dark:text-brand-blue-light">Once · </span>{{ schedule(rule) }}</p>
         <p v-if="pending === rule.id" role="alert">{{ error || 'Remove this notification?' }}</p>
       </div>
       <div class="ml-auto flex gap-2">
@@ -24,7 +24,7 @@
 import { ref } from 'vue'
 import { useAuth0 } from '@auth0/auth0-vue'
 import subscriptions from '@/notificationSubscriptions'
-import { DAY_PRESETS, JOURNEY_EVENTS, SERVICE_ALERT_TYPE_OPTIONS, sameSelection } from '@/notificationRuleTypes'
+import { DAY_PRESETS, JOURNEY_EVENTS, SERVICE_ALERT_TYPE_OPTIONS, sameSelection, serviceDateLabel } from '@/notificationRuleTypes'
 
 const props = defineProps({ rules: Array, stops: Array })
 const emit = defineEmits(['edit', 'removed', 'busy'])
@@ -44,7 +44,7 @@ function trigger(rule) {
 
 function schedule(rule) {
   const days = rule.values.daysOfWeek
-  const schedule = DAY_PRESETS.find(preset => sameSelection(days, preset.values))?.label || days.map(day => day.slice(0, 3)).join(', ')
+  const schedule = rule.serviceDate ? serviceDateLabel(rule.serviceDate) : DAY_PRESETS.find(preset => sameSelection(days, preset.values))?.label || days.map(day => day.slice(0, 3)).join(', ')
   const stops = rule.values.platformStopRefs?.map(value =>
     props.stops?.find(stop => stop.value === value)?.label ||
     rule.resolvedValues.platformStopRefs?.find(stop => stop.value === value)?.label || value)

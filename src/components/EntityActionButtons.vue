@@ -80,14 +80,14 @@ import subscriptions from '@/notificationSubscriptions'
 import { auth0CacheScope, CACHE_MAX_AGE, cacheKeys, getCachedResource, putCachedResource } from '@/offline/resourceCache'
 
 const props = defineProps({
-  entityType: String, entityName: String, entityIdentifier: String, stops: Array,
+  entityType: String, entityName: String, entityIdentifier: String, serviceDate: String, stops: Array,
   shape: { type: String, default: 'circle' }
 })
 const auth = useAuth0()
 const route = useRoute()
 const scope = computed(() => auth.isAuthenticated.value && auth0CacheScope(auth))
 const subject = computed(() => ({
-  entityType: props.entityType, entityIdentifier: props.entityIdentifier, entityName: props.entityName
+  entityType: props.entityType, entityIdentifier: props.entityIdentifier, entityName: props.entityName, runDate: props.serviceDate
 }))
 const menuOpen = ref(false)
 const modal = ref(null)
@@ -106,7 +106,7 @@ const saveLabel = computed(() => {
 })
 
 let generation = 0
-watch([scope, () => props.entityType, () => props.entityIdentifier], () => {
+watch([scope, () => props.entityType, () => props.entityIdentifier, () => props.serviceDate], () => {
   generation++
   rules.value = []
   saved.value = ''
@@ -159,7 +159,8 @@ async function loadRules() {
   try {
     const list = await subscriptions.list(auth, { resolveSubjects: false })
     if (current !== generation) return
-    rules.value = list.filter(rule => rule.entityType === props.entityType && rule.entityIdentifier === props.entityIdentifier)
+    rules.value = list.filter(rule => rule.entityType === props.entityType && rule.entityIdentifier === props.entityIdentifier &&
+      (!rule.serviceDate || !props.serviceDate || rule.serviceDate === props.serviceDate))
   } catch {
     if (current === generation) failed.value = true
   } finally {

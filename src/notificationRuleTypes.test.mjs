@@ -53,3 +53,22 @@ test('journey stops include unselected calls, repeated stops once and the final 
     { OriginStop: stop, DestinationStopRef: 'c' }
   ]), [{ value: 'a', label: 'Alpha' }, { value: 'b', label: 'b' }, { value: 'c', label: 'c' }])
 })
+
+test('one run uses a service date instead of weekdays for live updates and journey alerts', () => {
+  const date = '2026-12-19'
+  const inputs = [journey, ['RealtimeJourneyPlatformChanged'], ['SevereDelays'], ['a'], weekdays]
+  const dated = draftRules(...inputs, date)
+  const recurring = draftRules(...inputs)
+  const next = draftRules(...inputs, '2026-12-20')
+  dated.forEach((rule, index) => {
+    const payload = subscriptionValuesForNotificationRule(rule)
+    assert.equal(payload.serviceDate, date)
+    assert.ok(!('daysOfWeek' in payload))
+    const restored = { ...journey, ...notificationRuleForSubscription(payload) }
+    assert.ok(sameRule(rule, restored))
+    assert.deepEqual(subscriptionValuesForNotificationRule(restored), payload)
+    assert.ok(!sameRule(restored, recurring[index]))
+    assert.ok(!sameRule(restored, next[index]))
+    assert.ok(!('serviceDate' in subscriptionValuesForNotificationRule(recurring[index])))
+  })
+})

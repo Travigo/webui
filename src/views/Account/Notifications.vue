@@ -110,10 +110,10 @@ const routes = { Journey: 'journeys/view', Stop: 'stops/view', Service: 'service
 const groups = computed(() => {
   const result = new Map()
   for (const rule of rules.value) {
-    const key = JSON.stringify([rule.entityType, rule.entityIdentifier || rule.id])
+    const key = JSON.stringify([rule.entityType, rule.entityIdentifier || rule.id, rule.serviceDate])
     if (!result.has(key)) {
       const route = rule.entityResolved && rule.entityIdentifier
-        ? { name: routes[rule.entityType], params: { id: rule.entityIdentifier } } : null
+        ? { name: routes[rule.entityType], params: { id: rule.entityIdentifier }, query: rule.serviceDate ? { date: rule.serviceDate } : {} } : null
       result.set(key, { key, route, subject: rule, rules: [] })
     }
     result.get(key).rules.push(rule)
@@ -145,7 +145,7 @@ async function loadRules() {
 
 async function edit(group, rule = null) {
   const { entityName, entityIdentifier, entityType } = group.subject
-  subject.value = { entityName, entityIdentifier, entityType }
+  subject.value = { entityName, entityIdentifier, entityType, runDate: group.subject.serviceDate }
   await nextTick()
   modal.value.show(rule)
 }

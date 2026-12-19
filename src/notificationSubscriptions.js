@@ -123,6 +123,7 @@ export default {
     const quota = response.data || {}
 
     return {
+      supportsServiceDate: quota.supportsServiceDate === true,
       used: quota.used ?? 0,
       limit: quota.limit ?? 0,
       remaining: quota.remaining ?? 0

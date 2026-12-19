@@ -42,6 +42,7 @@
           :entity-name="journeyHeaderTitle"
           :entity-identifier="$route.params.id"
           :stops="journeyStopOptions"
+          :service-date="requestedServiceDate || journey.ServiceDate"
           shape="square"
         />
       </div>
@@ -666,7 +667,7 @@ export default {
     journeyServiceDate() {
       const runDate = this.journey?.RealtimeJourney?.JourneyRunDate?.slice(0, 10)
       const departure = DateTime.fromISO(this.journey?.DepartureTime || '', { zone: this.journey?.DepartureTimezone || 'UTC' })
-      return this.requestedServiceDate || (runDate >= '1900-01-01' ? runDate : null) || (departure.year >= 1900 ? departure.toISODate() : null)
+      return this.requestedServiceDate || this.journey?.ServiceDate || (runDate >= '1900-01-01' ? runDate : null) || (departure.year >= 1900 ? departure.toISODate() : null)
     },
     journeyServiceDateLabel() {
       return this.journeyServiceDate ? DateTime.fromISO(this.journeyServiceDate).toFormat('ccc d LLL yyyy') : ''
