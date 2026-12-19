@@ -11,3 +11,33 @@ test('complete quotes and absent quotes are not classified as partial', () => {
   assert.equal(isPartialFare({ certainty: 'computed' }), false)
   assert.equal(isPartialFare(null), false)
 })
+
+import { fareTotal, ticketOptions, ticketCoverage, ticketKey } from './plannerFare.mjs'
+
+test('legacy partial quotes cannot advertise amounts or unrelated tickets', () => {
+  for (const certainty of ['partial', 'unavailable', 'catalogue_only']) {
+    const fare = { certainty, price: { amount_minor: 7030 }, alternatives: [
+      { name: 'Oxford Tube', price: { amount_minor: 0 } },
+      { name: 'Unverified single', eligibility: 'eligible' }
+    ] }
+    assert.equal(fareTotal(fare), null)
+    assert.deepEqual(ticketOptions(fare), [])
+  }
+})
+
+test('a priced component remains independent of an incomplete trip', () => {
+  const option = { eligibility: 'eligible', price: { amount_minor: 0 } }
+  const leg = { certainty: 'computed', alternatives: [option, { eligibility: 'unknown' }], price: option.price }
+  assert.deepEqual(ticketOptions(leg), [option])
+  assert.equal(fareTotal(leg).amount_minor, 0)
+  assert.equal(fareTotal({ certainty: 'partial', components: [leg] }), null)
+  assert.equal(fareTotal({ certainty: 'computed', alternatives: [option] }), null)
+})
+
+test('through and separate tickets retain boundaries and distinguish offers', () => {
+  const first = { offer_ref: 'a', from_leg: 1, to_leg: 1 }
+  const second = { offer_ref: 'b', from_leg: 2, to_leg: 2 }
+  assert.equal(ticketCoverage({ tickets: [{ ...first, to_leg: 2 }] }), 'Through ticket · legs 1–2')
+  assert.equal(ticketCoverage({ tickets: [first, second], split: true }), 'Separate tickets · leg 1 · leg 2')
+  assert.notEqual(ticketKey({ tickets: [first] }, 0), ticketKey({ tickets: [second] }, 0))
+})

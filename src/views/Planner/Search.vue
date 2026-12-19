@@ -174,31 +174,33 @@
 
             <div v-if="fareAlternatives(selectedJourneyPlan).length" class="mt-4 space-y-2">
               <h3 class="text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Ticket options</h3>
-              <article v-for="(alternative, index) in fareAlternatives(selectedJourneyPlan)" :key="alternative.product_ref || alternative.ProductRef || alternative.name || alternative.Name || index" class="rounded-lg bg-white/80 p-3 dark:bg-slate-900/70">
+              <article v-for="(alternative, index) in fareAlternatives(selectedJourneyPlan)" :key="ticketKey(alternative, index)" class="rounded-lg bg-white/80 p-3 dark:bg-slate-900/70">
                 <div class="flex flex-wrap items-start justify-between gap-2">
                   <p class="text-sm font-bold text-slate-900 dark:text-slate-100">{{ alternative.name || alternative.Name || 'Ticket option' }}</p>
                   <p class="shrink-0 text-sm font-black text-slate-900 dark:text-slate-100">{{ formatFareMoney(alternative.price || alternative.Price) }}</p>
                 </div>
+                <p v-if="ticketCoverage(alternative)" class="mt-1 text-xs font-semibold text-(--ui-muted)">{{ ticketCoverage(alternative) }}</p>
                 <ul v-if="fareConditions(alternative).length" class="mt-2 list-disc space-y-1 pl-5 text-xs font-medium text-slate-600 dark:text-slate-300">
                   <li v-for="condition in fareConditions(alternative)" :key="condition">{{ condition }}</li>
                 </ul>
                 <a v-if="farePurchaseURL(alternative)" :href="farePurchaseURL(alternative)" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex min-h-10 items-center gap-1 text-xs font-bold text-brand-blue underline-offset-4 hover:underline dark:text-brand-blue-light">
-                  Buy this ticket <span class="material-symbols-outlined text-[16px]" aria-hidden="true">open_in_new</span>
+                  Check with operator <span class="material-symbols-outlined text-[16px]" aria-hidden="true">open_in_new</span>
                 </a>
               </article>
             </div>
 
-            <div v-if="selectedFareComponents.length" class="mt-4 space-y-2">
-              <h3 class="text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Fare breakdown</h3>
+            <div v-if="selectedFareComponents.length > 1 && (isPartialFare(selectedFare) || selectedFareComponents.some(({ component }) => fareTotal(component)))" class="mt-4 space-y-2">
+              <h3 class="text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Individual leg fares</h3>
+              <p class="text-xs text-(--ui-muted)">These prices are for each leg on its own. A through ticket or transfer may change the total.</p>
               <div v-for="({ component, service }, index) in selectedFareComponents" :key="component.journey_ref || component.JourneyRef || index" class="flex flex-wrap items-start justify-between gap-2 rounded-lg bg-white/80 px-3 py-2 dark:bg-slate-900/70">
                 <div class="min-w-0">
                   <ServiceIcon v-if="service" class="max-w-full wrap-anywhere text-xs font-bold leading-5" :service="service" />
                   <p v-else class="text-xs font-bold text-slate-700 dark:text-slate-200">Transit leg {{ index + 1 }}</p>
                   <p v-if="component.reason || component.Reason" class="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">{{ component.reason || component.Reason }}</p>
                 </div>
-                <p v-if="component.price || component.Price" class="shrink-0 text-xs font-black text-slate-900 dark:text-slate-100">{{ formatFareMoney(component.price || component.Price) }}</p>
+                <p v-if="fareTotal(component)" class="shrink-0 text-xs font-black text-slate-900 dark:text-slate-100">{{ formatFareMoney(fareTotal(component)) }}</p>
                 <div v-if="fareAlternativesFor(component).length" class="basis-full space-y-1 border-t border-slate-100 pt-2 dark:border-slate-800">
-                  <div v-for="(alternative, alternativeIndex) in fareAlternativesFor(component)" :key="alternative.product_ref || alternative.ProductRef || alternative.name || alternative.Name || alternativeIndex" class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs">
+                  <div v-for="(alternative, alternativeIndex) in fareAlternativesFor(component)" :key="ticketKey(alternative, alternativeIndex)" class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs">
                     <span class="font-semibold text-slate-600 dark:text-slate-300">{{ alternative.name || alternative.Name || 'Ticket option' }}</span>
                     <span class="font-black text-slate-900 dark:text-slate-100">{{ formatFareMoney(alternative.price || alternative.Price) }}</span>
                   </div>
@@ -248,7 +250,7 @@
 </template>
 
 <script>
-import { isPartialFare } from '@/plannerFare.mjs'
+import { isPartialFare, fareTotal, ticketOptions, ticketCoverage, ticketKey } from '@/plannerFare.mjs'
 import { DateTime } from 'luxon'
 import axios from 'axios'
 import { useAuth0 } from '@auth0/auth0-vue'
@@ -378,8 +380,8 @@ export default {
     },
     selectedFareLabel() {
       const hasFare = this.selectedFarePrice || this.fareAlternatives(this.selectedJourneyPlan).length ||
-        this.selectedFareComponents.some(({ component }) => this.formatFareMoney(component.price || component.Price) || this.fareAlternativesFor(component).length)
-      return hasFare ? this.fareCertaintyLabel(this.selectedFare) : 'Fare unavailable'
+        this.selectedFareComponents.some(({ component }) => this.formatFareMoney(fareTotal(component)) || this.fareAlternativesFor(component).length)
+      return hasFare || isPartialFare(this.selectedFare) ? this.fareCertaintyLabel(this.selectedFare) : 'Fare unavailable'
     },
     selectedJourneyPlanSubtitle() {
       if (!this.selectedJourneyPlan) return ''
@@ -461,28 +463,19 @@ export default {
       }
       return `${value.currency ? `${value.currency} ` : ''}${value.amount.toFixed(value.exponent)}`
     },
-    fareAlternatives(plan) {
-      const fare = this.fareQuote(plan)
-      return fare?.alternatives || fare?.Alternatives || []
-    },
+    fareAlternatives(plan) { return ticketOptions(this.fareQuote(plan)) },
     isPartialFare,
+    fareTotal,
+    ticketKey,
+    ticketCoverage,
     fareSummary(plan) {
-      const fare = this.fareQuote(plan)
-      if (!fare || isPartialFare(fare)) return ''
-      const price = fare.price || fare.Price
-      if (price) return this.formatFareMoney(price)
-      const pricedAlternatives = this.fareAlternatives(plan).map(item => ({ item, amount: this.fareMoneyAmount(item.price || item.Price) })).filter(item => item.amount)
-      if (!pricedAlternatives.length) return ''
-      const currencies = new Set(pricedAlternatives.map(item => item.amount.currency))
-      if (currencies.size !== 1) return ''
-      pricedAlternatives.sort((a, b) => a.amount.amount - b.amount.amount)
-      return `From ${this.formatFareMoney(pricedAlternatives[0].item.price || pricedAlternatives[0].item.Price)}`
+      return this.formatFareMoney(fareTotal(this.fareQuote(plan)))
     },
     fareCertaintyLabel(fare) {
       const certainty = String(fare?.certainty || fare?.Certainty || '').toLowerCase()
       return {
         authoritative: 'Published fare',
-        computed: 'Calculated fare',
+        computed: 'Calculated single fare',
         catalogue_only: 'Catalogue fare',
         partial: 'Full fare unavailable',
         unavailable: 'Fare unavailable'
@@ -496,8 +489,8 @@ export default {
       const fare = this.fareQuote(plan)
       return fare?.passenger_assumptions || fare?.PassengerAssumptions || []
     },
-    fareConditions(alternative) { return alternative?.conditions || alternative?.Conditions || [] },
-    fareAlternativesFor(component) { return component?.alternatives || component?.Alternatives || [] },
+    fareConditions(alternative) { return [...new Set(alternative?.conditions || alternative?.Conditions || [])] },
+    fareAlternativesFor: ticketOptions,
     fareComponents(plan) {
       const fare = this.fareQuote(plan)
       return fare?.components || fare?.Components || []
