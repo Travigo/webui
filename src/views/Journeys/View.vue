@@ -39,9 +39,9 @@
 
         <EntityActionButtons
           entity-type="Journey"
-          :entity-name="journeyTitle"
+          :entity-name="journeyHeaderTitle"
           :entity-identifier="$route.params.id"
-          :notification-types="journeyNotificationTypes"
+          :stops="journeyStopOptions"
           shape="square"
         />
       </div>
@@ -541,7 +541,7 @@ import { getMatchingServiceAlerts } from '@/serviceAlerts'
 import Pretty from "@/pretty"
 import { DateTime } from 'luxon'
 import Utils from '@/utils'
-import { notificationRuleTypesForSubject } from '@/notificationRuleTypes'
+import { journeyStops } from '@/notificationRuleTypes'
 import { isConnected, reportRequestFailure, reportRequestSuccess } from '@/offline/connectivity'
 import { cacheAgeLabel, CACHE_MAX_AGE, cacheKeys, loadCachedResource, putCachedResource } from '@/offline/resourceCache'
 
@@ -960,27 +960,7 @@ export default {
       )
     },
     journeyStopOptions() {
-      const seenStops = new Set()
-
-      return (this.journeyPoints || [])
-        .filter(point => point.stop?.PrimaryIdentifier)
-        .filter(point => {
-          if (seenStops.has(point.stop.PrimaryIdentifier)) {
-            return false
-          }
-
-          seenStops.add(point.stop.PrimaryIdentifier)
-          return true
-        })
-        .map(point => ({
-          value: point.stop.PrimaryIdentifier,
-          label: point.stop.PrimaryName || point.stop.PrimaryIdentifier
-        }))
-    },
-    journeyNotificationTypes() {
-      return notificationRuleTypesForSubject('Journey', {
-        stopOptions: this.journeyStopOptions
-      })
+      return journeyStops(this.journey?.Path)
     }
   },
   watch: {

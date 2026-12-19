@@ -1,573 +1,292 @@
 <template>
-  <Modal
-    :open="open"
-    :title="modalTitle"
-    :subtitle="entityName"
-    icon="notifications_active"
-    close-label="Close notification rule"
-    :close-disabled="saving"
-    :return-focus-to="returnFocusTo"
-    body-class="max-h-[calc(88dvh-9rem)] space-y-4 overflow-y-auto p-4 sm:p-5"
-    @update:open="$emit('update:open', $event)"
-  >
-    <section
-      v-if="showEntityContext"
-      class="rounded-xl border border-brand-blue/20 bg-brand-blue/10 p-3 dark:border-brand-blue/20 dark:bg-brand-blue/100/10"
-    >
-      <p class="text-xs font-bold uppercase tracking-wide text-brand-blue dark:text-brand-blue-light">{{ entityType }}</p>
-      <h3 class="mt-1 text-sm font-bold text-slate-950 dark:text-slate-100">{{ entityName }}</h3>
-    </section>
-
-    <div v-if="$slots.content" ref="content" tabindex="-1" class="empty:hidden">
-      <slot name="content" />
-    </div>
-
-    <fieldset v-if="showForm" ref="form" tabindex="-1" class="min-w-0 space-y-4" :disabled="saving" :aria-busy="saving">
-    <label v-if="notificationTypes.length > 1" class="block">
-      <span class="text-sm font-bold text-slate-950 dark:text-slate-100">Notify me about</span>
-      <select
-        v-model="selectedNotificationTypeId"
-        class="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-900 outline-none transition focus:border-brand-blue focus:ring-4 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-blue-400 dark:focus:ring-brand-blue/20"
-      >
-        <option value="" disabled>Select what to monitor</option>
-        <option
-          v-for="type in notificationTypes"
-          v-bind:key="type.id"
-          :value="type.id"
-        >
-          {{ type.label }}
-        </option>
-      </select>
-    </label>
-
-    <section
-      v-for="field in selectedNotificationTypeFields"
-      v-bind:key="field.id"
-      class="rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950/60"
-    >
-      <div class="flex items-center justify-between gap-3">
-        <div>
-          <h3 class="text-sm font-bold text-slate-950 dark:text-slate-100">{{ field.label }}</h3>
-          <p v-if="field.description" class="mt-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
-            {{ field.description }}
-          </p>
-        </div>
-      </div>
-
-      <template v-if="field.type === 'multi-select'">
-        <div v-if="field.id === 'serviceAlertTypes' && alertPresets.length" class="mt-3 flex flex-wrap gap-2" role="group" aria-label="Alert shortcuts">
-          <button
-            v-for="preset in alertPresets"
-            :key="preset.label"
-            type="button"
-            class="min-h-11 rounded-lg border px-3 text-xs font-bold text-brand-blue transition-colors dark:text-brand-blue-light"
-            :class="matchesPreset(field, preset) ? 'border-brand-blue/50 bg-brand-blue/10 dark:bg-brand-blue/20' : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900'"
-            :aria-pressed="matchesPreset(field, preset)"
-            @click="selectPreset(field, preset)"
-          >{{ preset.label }}</button>
-        </div>
-        <button
-          type="button"
-          class="mt-3 flex h-11 w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 text-left text-sm font-bold text-slate-900 transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
-          :aria-expanded="isFieldDropdownOpen(field.id)"
-          @click="toggleFieldDropdown(field.id)"
-        >
-          <span class="truncate">{{ fieldSummary(field) }}</span>
-          <span class="material-symbols-outlined text-[20px] text-slate-500" aria-hidden="true">
-            {{ isFieldDropdownOpen(field.id) ? 'expand_less' : 'expand_more' }}
-          </span>
-        </button>
-
-        <div
-          v-if="isFieldDropdownOpen(field.id)"
-          class="mt-2 max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900"
-        >
-          <button
-            v-if="field.selectAll !== false || fieldValue(field.id).length > 0"
-            type="button"
-            class="mb-1 flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-sm font-bold text-brand-blue transition hover:bg-brand-blue/10 dark:text-brand-blue-light dark:hover:bg-brand-blue/100/10"
-            @click="toggleAll(field)"
-          >
-            {{ bulkActionLabel(field) }}
-            <span class="material-symbols-outlined text-[18px]">done_all</span>
-          </button>
-
-          <label
-            v-for="option in field.options"
-            v-bind:key="option.value"
-            class="flex items-start gap-3 rounded-xl px-2.5 py-2 transition"
-            :class="isOptionDisabled(field, option)
-              ? 'cursor-not-allowed opacity-45'
-              : 'cursor-pointer hover:bg-brand-blue/10 dark:hover:bg-brand-blue/100/10'"
-          >
-            <input
-              type="checkbox"
-              class="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-blue focus:ring-brand-blue dark:border-slate-700 dark:bg-slate-950"
-              :checked="fieldValue(field.id).includes(option.value)"
-              :disabled="isOptionDisabled(field, option)"
-              @change="toggleOption(field.id, option.value)"
-            >
-            <span class="min-w-0">
-              <span class="block text-sm font-bold text-slate-800 dark:text-slate-100">{{ option.label }}</span>
-              <span v-if="option.description" class="mt-0.5 block text-xs font-medium text-slate-500 dark:text-slate-400">
-                {{ option.description }}
-              </span>
-            </span>
+  <Modal v-model:open="open" :title="title" :subtitle="subject.entityName" icon="notifications_active"
+    :close-disabled="busy" close-label="Close notifications" body-class="overflow-y-auto space-y-4 p-4">
+    <p v-if="loading" role="status">Checking existing notifications…</p>
+    <p v-else-if="failed" role="alert">
+      Could not load notifications.
+      <button class="ui-button-secondary" @click="$emit('retry')">Try again</button>
+    </p>
+    <NotificationRuleRows v-else-if="view === 'list'" :rules="rules" :stops="stops"
+      @busy="busy = $event" @edit="edit" @removed="removed" />
+    <fieldset v-else-if="view === 'form'" ref="form" class="min-w-0 space-y-4" tabindex="-1" :disabled="busy">
+      <section v-if="journey">
+        <h3 class="font-bold">Notify me when</h3>
+        <p v-if="editing" class="ui-meta">Choose one journey update or a set of service alerts for this rule.</p>
+        <div class="grid sm:grid-cols-2">
+          <label v-for="event in JOURNEY_EVENTS.slice(0, 4)" :key="event.value" class="choice">
+            <input v-model="events" type="checkbox" :value="event.value" @change="chooseEvent(event.value)">
+            {{ event.label }}
           </label>
         </div>
-        <div v-if="field.id === 'platformStopRefs' && unavailablePlatformStops.length" class="mt-2 rounded-lg bg-amber-50 p-2 text-sm text-amber-900 dark:text-amber-200">
-          <p role="status">The journey’s stops changed. Remove unavailable stops to continue.</p>
-          <button
-            v-for="stop in unavailablePlatformStops"
-            :key="stop.value"
-            type="button"
-            class="block min-h-11 text-left font-bold underline"
-            @click="toggleOption(field.id, stop.value)"
-          >Remove {{ stop.label }}</button>
-        </div>
-      </template>
+        <details :open="extraEventsSelected">
+          <summary class="cursor-pointer py-2 font-semibold">Tracking updates</summary>
+          <label v-for="event in JOURNEY_EVENTS.slice(4)" :key="event.value" class="choice">
+            <input v-model="events" type="checkbox" :value="event.value" @change="chooseEvent(event.value)">
+            {{ event.label }}
+          </label>
+        </details>
+      </section>
 
-      <template v-else-if="field.type === 'select'">
-        <button
-          type="button"
-          class="mt-3 flex h-11 w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 text-left text-sm font-bold text-slate-900 transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
-          :aria-expanded="isFieldDropdownOpen(field.id)"
-          @click="toggleFieldDropdown(field.id)"
-        >
-          <span class="truncate">{{ fieldSummary(field) }}</span>
-          <span class="material-symbols-outlined text-[20px] text-slate-500">
-            {{ isFieldDropdownOpen(field.id) ? 'expand_less' : 'expand_more' }}
-          </span>
-        </button>
+      <section v-if="platform">
+        <h3 class="font-bold">At which stops?</h3>
+        <p v-if="loadingStops" role="status">Loading stops…</p>
+        <p v-else-if="!options.length" role="alert">Stops unavailable. <button class="underline" @click="loadStops">Try again</button></p>
+        <template v-else>
+          <div class="my-2 flex flex-wrap items-center gap-2">
+            <button class="chip" :aria-pressed="allStops" @click="selectedStops = allStops ? [] : options.map(stop => stop.value)">All stops</button>
+            <span class="ui-meta">{{ selectedStops.length }} selected</span>
+          </div>
+          <input v-if="options.length > 6" v-model="search" type="search" aria-label="Find a stop" placeholder="Find a stop"
+            class="w-full rounded-lg border border-slate-300 p-2 dark:border-slate-700">
+          <p v-if="!visibleStops.length" class="ui-meta py-2">No matching stops</p>
+          <label v-for="stop in visibleStops" :key="stop.value" class="choice">
+            <input v-model="selectedStops" type="checkbox" :value="stop.value">{{ stop.label }}
+          </label>
+          <button v-if="!search && options.length > 6" class="min-h-11 font-semibold underline"
+            :aria-expanded="expanded" @click="expanded = !expanded">{{ expanded ? 'Show fewer stops' : 'Show all ' + options.length + ' stops' }}</button>
+          <div v-if="unavailable.length" role="alert">
+            These stops are no longer available.
+            <button v-for="id in unavailable" :key="id" class="chip" @click="selectedStops = selectedStops.filter(value => value !== id)">
+              Remove {{ stopNames.get(id) || id }}
+            </button>
+          </div>
+        </template>
+      </section>
 
-        <div
-          v-if="isFieldDropdownOpen(field.id)"
-          class="mt-2 max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900"
-        >
-          <button
-            v-for="option in field.options"
-            v-bind:key="option.value"
-            type="button"
-            class="flex w-full items-center justify-between gap-3 rounded-xl px-2.5 py-2 text-left transition hover:bg-brand-blue/10 dark:hover:bg-brand-blue/100/10"
-            @click="selectOption(field.id, option.value)"
-          >
-            <span class="min-w-0">
-              <span class="block text-sm font-bold text-slate-800 dark:text-slate-100">{{ option.label }}</span>
-              <span v-if="option.description" class="mt-0.5 block text-xs font-medium text-slate-500 dark:text-slate-400">
-                {{ option.description }}
-              </span>
-            </span>
-            <span
-              v-if="fieldValues[field.id] === option.value"
-              class="material-symbols-outlined shrink-0 text-[19px] text-brand-blue dark:text-brand-blue-light"
-            >
-              check
-            </span>
-          </button>
+      <section>
+        <h3 class="font-bold">Service alerts</h3>
+        <div class="mt-2 flex flex-wrap gap-2">
+          <button v-for="preset in presets" :key="preset.label" class="chip" :aria-pressed="sameSelection(alerts, preset.values)"
+            @click="alerts = sameSelection(alerts, preset.values) ? [] : [...preset.values]; chooseAlerts()">{{ preset.label }}</button>
         </div>
-      </template>
+        <details :open="customAlerts">
+          <summary class="cursor-pointer py-2 font-semibold">Choose alert types ({{ alerts.length }})</summary>
+          <div class="grid sm:grid-cols-2">
+            <label v-for="alert in SERVICE_ALERT_TYPE_OPTIONS" :key="alert.value" class="choice">
+              <input v-model="alerts" type="checkbox" :value="alert.value" @change="chooseAlerts">{{ alert.label }}
+            </label>
+          </div>
+        </details>
+      </section>
 
-      <template v-else-if="field.type === 'readonly'">
-        <div class="mt-3 rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm dark:border-slate-800 dark:bg-slate-900">
-          <p class="font-bold text-slate-950 dark:text-slate-100">{{ readonlyFieldValue(field) }}</p>
+      <section>
+        <h3 class="font-bold">Days</h3>
+        <div class="my-2 flex flex-wrap gap-2">
+          <button v-for="preset in DAY_PRESETS" :key="preset.label" class="chip" :aria-pressed="sameSelection(days, preset.values)"
+            @click="days = [...preset.values]">{{ preset.label }}</button>
         </div>
-      </template>
-    </section>
+        <div class="grid grid-cols-7 gap-1">
+          <button v-for="day in NOTIFICATION_DAYS_OF_WEEK" :key="day" class="chip px-0!" :aria-label="day" :aria-pressed="days.includes(day)"
+            @click="days = days.includes(day) ? days.filter(value => value !== day) : [...days, day]">{{ day.slice(0, 2) }}</button>
+        </div>
+      </section>
     </fieldset>
-
+    <NotificationDelivery v-if="open" @ready="deliveryReady = $event" @registered="$emit('registered')" />
     <template #footer>
-      <slot name="footer-note" />
-      <p v-if="saveError" class="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-800 dark:text-red-200" role="alert">{{ saveError }}</p>
-      <div v-if="showForm" class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <button
-          type="button"
-          class="inline-flex h-11 items-center justify-center rounded-xl bg-slate-100 px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-          :disabled="saving"
-          @click="close"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          class="inline-flex h-11 items-center justify-center rounded-xl bg-brand-blue px-4 text-sm font-bold text-white shadow-lg shadow-brand-blue/20 transition hover:bg-brand-blue-dark disabled:cursor-not-allowed disabled:opacity-60"
-          :disabled="!canSave"
-          :aria-disabled="saving || !canSave"
-          @click="save"
-        >
-          {{ saving ? 'Saving…' : saveLabel }}
+      <div v-if="view === 'form'" class="mb-2 text-sm" aria-live="polite">
+        <p v-if="error" class="font-semibold text-red-700 dark:text-red-300">{{ error }}</p>
+        <p v-if="hint">{{ hint }}</p>
+        <p v-else-if="!editing">{{ pending.length }} new rule{{ pending.length === 1 ? '' : 's' }}{{ remaining == null ? '' : ' · ' + remaining + ' available' }}</p>
+      </div>
+      <div class="flex flex-wrap justify-end gap-2">
+        <button class="ui-button-secondary" :disabled="busy" @click="back">{{ view === 'form' && manage && rules.length ? 'Back' : 'Close' }}</button>
+        <button v-if="view === 'list' && !loading && !failed" class="ui-button-primary" :disabled="busy" @click="edit()">Add notification</button>
+        <button v-if="view === 'form'" class="ui-button-primary" :disabled="busy || Boolean(hint)" @click="save">
+          {{ busy ? 'Saving…' : editing ? 'Save changes' : 'Save notifications' }}
         </button>
       </div>
-      <slot v-else name="footer-actions" />
     </template>
   </Modal>
 </template>
 
-<script>
-import Modal from '@/components/Modal.vue'
+<script setup>
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { useAuth0 } from '@auth0/auth0-vue'
+import axios from 'axios'
+import API from '@/API'
+import Modal from './Modal.vue'
+import NotificationRuleRows from './NotificationRuleRows.vue'
+import NotificationDelivery from './NotificationDelivery.vue'
+import subscriptions from '@/notificationSubscriptions'
+import {
+  DAY_PRESETS, JOURNEY_EVENTS, NOTIFICATION_DAYS_OF_WEEK, PLATFORM_EVENT_TYPES,
+  SERVICE_ALERT_TYPE_OPTIONS, draftRules, journeyStops, sameRule, sameSelection
+} from '@/notificationRuleTypes'
 
-export default {
-  name: 'NotificationRuleModal',
-  components: {
-    Modal
-  },
-  props: {
-    open: {
-      type: Boolean,
-      default: false
-    },
-    entityType: {
-      type: String,
-      required: true
-    },
-    entityName: {
-      type: String,
-      required: true
-    },
-    entityIdentifier: {
-      type: String,
-      default: ''
-    },
-    notificationTypes: {
-      type: Array,
-      default: () => []
-    },
-    modalTitle: {
-      type: String,
-      default: 'Create notification'
-    },
-    saveLabel: {
-      type: String,
-      default: 'Save notification'
-    },
-    initialNotificationType: {
-      type: String,
-      default: ''
-    },
-    initialValues: {
-      type: Object,
-      default: () => ({})
-    },
-    showEntityContext: {
-      type: Boolean,
-      default: false
-    },
-    showForm: { type: Boolean, default: true },
-    draftKey: { type: String, default: '' },
-    alertPresets: { type: Array, default: () => [] },
-    saving: { type: Boolean, default: false },
-    saveError: { type: String, default: '' },
-    returnFocusTo: Function
-  },
-  emits: ['update:open', 'save'],
-  data() {
-    return {
-      selectedNotificationTypeId: '',
-      fieldValues: {},
-      fieldDropdownOpen: {},
-      initialAlertWildcard: false,
-      platformStopLabels: new Map(),
-      preparingInitialSelection: false
+const props = defineProps({
+  subject: Object, rules: Array, stops: Array, loading: Boolean, failed: Boolean, manage: Boolean
+})
+const emit = defineEmits(['saved', 'removed', 'retry', 'registered'])
+const auth = useAuth0()
+const open = ref(false)
+const view = ref('list')
+const busy = ref(false)
+const editing = ref(null)
+const form = ref(null)
+const events = ref([])
+const alerts = ref([])
+const days = ref([])
+const selectedStops = ref([])
+const fetchedStops = ref([])
+const loadingStops = ref(false)
+const stopNames = new Map()
+const deliveryReady = ref(false)
+const remaining = ref(null)
+const error = ref('')
+const allAlerts = SERVICE_ALERT_TYPE_OPTIONS.map(option => option.value)
+const presets = [
+  { label: 'All alerts', values: allAlerts },
+  { label: 'Major disruption', values: ['StopClosed', 'ServiceSuspended', 'ServicePartSuspended', 'SevereDelays', 'JourneyCancelled'] },
+  { label: 'Closures only', values: ['StopClosed'] }
+]
+const title = computed(() => {
+  if (view.value === 'list') return 'Notifications'
+  if (view.value === 'saved') return 'Saved · Check delivery'
+  return editing.value ? 'Edit notification' : 'New notifications'
+})
+const journey = computed(() => props.subject.entityType === 'Journey')
+const platform = computed(() => events.value.some(event => PLATFORM_EVENT_TYPES.has(event)))
+const options = computed(() => props.stops?.length ? props.stops : fetchedStops.value)
+const search = ref('')
+const expanded = ref(false)
+const visibleStops = computed(() => {
+  if (search.value) return options.value.filter(stop => stop.label.toLowerCase().includes(search.value.trim().toLowerCase()))
+  if (expanded.value || options.value.length <= 6) return options.value
+  return options.value.filter((stop, index) => index < 3 || index === options.value.length - 1 ||
+    (!allStops.value && selectedStops.value.includes(stop.value)))
+})
+const unavailable = computed(() => selectedStops.value.filter(id => !options.value.some(stop => stop.value === id)))
+const allStops = computed(() => sameSelection(selectedStops.value, options.value.map(stop => stop.value)))
+const extraEventsSelected = computed(() => JOURNEY_EVENTS.slice(4).some(event => events.value.includes(event.value)))
+const customAlerts = computed(() => alerts.value.length > 0 && !presets.some(preset => sameSelection(alerts.value, preset.values)))
+const drafts = computed(() => draftRules(props.subject, events.value, alerts.value, selectedStops.value, days.value))
+const pending = computed(() => drafts.value.filter(rule => !props.rules.some(existing => existing.id !== editing.value?.id && sameRule(existing, rule))))
+const hint = computed(() => {
+  if (!drafts.value.length) return journey.value ? 'Choose a journey update or service alert.' : 'Choose at least one service alert.'
+  if (!days.value.length) return 'Select at least one day.'
+  if (platform.value && (loadingStops.value || !selectedStops.value.length || unavailable.value.length)) return 'Choose stops on this journey.'
+  if (!pending.value.length) return 'Already subscribed to these notifications.'
+  if (!editing.value && remaining.value != null && pending.value.length > remaining.value) return 'Not enough rules available. Select fewer updates or remove a rule.'
+  return ''
+})
+
+let session = 0
+function show(rule = null) {
+  const current = ++session
+  open.value = true
+  busy.value = false
+  deliveryReady.value = false
+  remaining.value = null
+  fetchedStops.value = []
+  loadingStops.value = false
+  view.value = 'list'
+  if (!props.manage || (!props.loading && !props.failed && !props.rules.length)) edit(rule)
+  subscriptions.quota(auth).then(quota => {
+    if (current === session && !busy.value && remaining.value == null) remaining.value = quota.remaining
+  }).catch(() => {}) // The server also enforces the limit on each create.
+}
+defineExpose({ show })
+onBeforeUnmount(() => { session++ })
+
+watch([() => props.loading, () => props.failed], () => {
+  if (open.value && view.value === 'list' && !props.loading && !props.failed && !props.rules.length) edit()
+})
+watch([() => props.subject.entityType, () => props.subject.entityIdentifier], () => {
+  open.value = false
+  session++
+  stopNames.clear()
+})
+watch(options, stops => {
+  for (const stop of stops) stopNames.set(stop.value, stop.label)
+}, { immediate: true })
+watch([platform, open], ([enabled, visible]) => {
+  if (visible && enabled && !options.value.length && !loadingStops.value) loadStops()
+})
+
+async function loadStops() {
+  const current = session
+  loadingStops.value = true
+  try {
+    const { data } = await axios.get(`${API.URL}/core/journeys/${encodeURIComponent(props.subject.entityIdentifier)}`, { params: { view: 'web' } })
+    if (session === current) fetchedStops.value = journeyStops(data.Path)
+  } catch {
+    if (session === current) fetchedStops.value = []
+  } finally {
+    if (session === current) loadingStops.value = false
+  }
+}
+
+function edit(rule = null) {
+  search.value = ''
+  expanded.value = false
+  editing.value = rule
+  error.value = ''
+  const values = rule?.values
+  events.value = values?.realtimeJourneyEvent ? [values.realtimeJourneyEvent] : []
+  alerts.value = values?.serviceAlertTypes ? [...(values.serviceAlertTypes.length ? values.serviceAlertTypes : allAlerts)] : []
+  days.value = [...(values?.daysOfWeek || NOTIFICATION_DAYS_OF_WEEK)]
+  selectedStops.value = [...(values?.platformStopRefs || [])]
+  for (const stop of rule?.resolvedValues.platformStopRefs || []) stopNames.set(stop.value, stop.label)
+  view.value = 'form'
+  nextTick(() => form.value?.focus())
+}
+function chooseEvent(value) {
+  if (editing.value && events.value.includes(value)) {
+    events.value = [value]
+    alerts.value = []
+  }
+}
+function chooseAlerts() {
+  if (editing.value && alerts.value.length) events.value = []
+}
+function removed(id) {
+  emit('removed', id)
+  if (remaining.value != null) remaining.value++
+  if (props.rules.length === 1) open.value = false
+}
+function back() {
+  if (view.value === 'form' && props.manage && props.rules.length) view.value = 'list'
+  else open.value = false
+}
+
+async function save() {
+  if (busy.value || hint.value) return
+  const current = session
+  busy.value = true
+  error.value = ''
+  let savedCount = 0
+  try {
+    for (const rule of pending.value) {
+      // Preserve legacy wildcard subscriptions, including future alert types.
+      if (rule.notificationType === 'service-alert' && editing.value?.values.serviceAlertTypes?.length === 0 &&
+          sameSelection(alerts.value, allAlerts)) {
+        rule.values.serviceAlertTypes = []
+      }
+      const saved = editing.value
+        ? await subscriptions.update(auth, { ...rule, id: editing.value.id })
+        : await subscriptions.create(auth, rule)
+      if (current !== session) return
+      emit('saved', saved)
+      savedCount++
+      if (!editing.value && remaining.value != null) remaining.value--
     }
-  },
-  computed: {
-    activeDraftKey() {
-      return this.open && this.showForm ? this.draftKey : null
-    },
-    selectedNotificationType() {
-      return this.notificationTypes.find(type => type.id === this.selectedNotificationTypeId) || null
-    },
-    allSelectedNotificationTypeFields() {
-      return this.selectedNotificationType?.fields || []
-    },
-    selectedNotificationTypeFields() {
-      return this.allSelectedNotificationTypeFields.filter(field => this.isFieldVisible(field))
-    },
-    platformStopOptions() {
-      return this.notificationTypes.find(type => type.id === 'realtime-journey')?.fields.find(field => field.id === 'platformStopRefs')?.options || []
-    },
-    unavailablePlatformStops() {
-      if (!this.selectedNotificationTypeFields.some(field => field.id === 'platformStopRefs')) return []
-
-      const currentStops = new Set(this.platformStopOptions.map(option => option.value))
-      return this.fieldValue('platformStopRefs')
-        .filter(value => !currentStops.has(value))
-        .map(value => ({ value, label: this.platformStopLabels.get(value) || 'unavailable stop' }))
-    },
-    canSave() {
-      if (this.selectedNotificationType === null || this.unavailablePlatformStops.length) {
-        return false
-      }
-
-      return this.selectedNotificationTypeFields.every(field => {
-        if (field.required === false) {
-          return true
-        }
-
-        if (field.type === 'multi-select') {
-          return this.fieldValue(field.id).length > 0
-        }
-
-        if (field.type === 'readonly') {
-          return true
-        }
-
-        return Boolean(this.fieldValues[field.id])
-      })
-    }
-  },
-  watch: {
-    activeDraftKey: {
-      handler(key) {
-        if (key !== null) this.prepareInitialSelection()
-      },
-      immediate: true
-    },
-    notificationTypes(types, previousTypes) {
-      if (this.activeDraftKey === null) return
-
-      this.rememberPlatformStopLabels()
-      if (!previousTypes.length && types.length && !this.selectedNotificationTypeId) {
-        this.prepareInitialSelection()
-      } else if (this.selectedNotificationType) {
-        this.prepareFieldValues()
-      }
-    },
-    selectedNotificationTypeId() {
-      if (this.preparingInitialSelection) {
-        return
-      }
-
-      this.prepareFieldValues()
-      this.fieldDropdownOpen = {}
-    }
-  },
-  methods: {
-    focusContent() {
-      this.$nextTick(() => (this.showForm ? this.$refs.form : this.$refs.content)?.focus())
-    },
-    close() {
-      this.$emit('update:open', false)
-    },
-    prepareInitialSelection() {
-      this.preparingInitialSelection = true
-      this.platformStopLabels = new Map()
-      this.rememberPlatformStopLabels()
-      this.fieldDropdownOpen = {}
-      this.initialAlertWildcard = this.initialNotificationType === 'service-alert' && this.initialValues.serviceAlertTypes?.length === 0
-
-      if (this.notificationTypes.length === 0) {
-        this.selectedNotificationTypeId = ''
-        this.fieldValues = {}
-        this.preparingInitialSelection = false
-        return
-      }
-
-      this.selectedNotificationTypeId = this.notificationTypes.some(type => type.id === this.initialNotificationType)
-        ? this.initialNotificationType
-        : this.notificationTypes.length === 1 ? this.notificationTypes[0].id : ''
-      this.fieldValues = this.cloneInitialValues()
-      if (this.initialAlertWildcard) {
-        const alerts = this.allSelectedNotificationTypeFields.find(field => field.id === 'serviceAlertTypes')
-        if (alerts) this.fieldValues.serviceAlertTypes = alerts.options.map(option => option.value)
-      }
-      this.prepareFieldValues()
-      this.$nextTick(() => {
-        this.preparingInitialSelection = false
-      })
-    },
-    cloneInitialValues() {
-      return Object.entries(this.initialValues || {}).reduce((values, [key, value]) => ({
-        ...values,
-        [key]: Array.isArray(value) ? [...value] : value
-      }), {})
-    },
-    rememberPlatformStopLabels() {
-      for (const option of this.platformStopOptions) this.platformStopLabels.set(option.value, option.label)
-    },
-    prepareFieldValues() {
-      const nextFieldValues = {}
-
-      for (const field of this.allSelectedNotificationTypeFields) {
-        if (field.type === 'readonly') {
-          continue
-        }
-
-        if (field.type === 'multi-select') {
-          nextFieldValues[field.id] = Array.isArray(this.fieldValues[field.id])
-            ? this.fieldValues[field.id]
-            : (Array.isArray(field.defaultValue) ? [...field.defaultValue] : [])
-          continue
-        }
-
-        nextFieldValues[field.id] = this.fieldValues[field.id] || ''
-      }
-
-      this.fieldValues = nextFieldValues
-    },
-    readonlyFieldValue(field) {
-      return this.fieldValues[field.id] || field.value || field.placeholder || ''
-    },
-    fieldValue(fieldId) {
-      return this.fieldValues[fieldId] || []
-    },
-    matchesPreset(field, preset) {
-      const selected = this.fieldValue(field.id)
-      return selected.length === preset.values.length && preset.values.every(value => selected.includes(value))
-    },
-    selectPreset(field, preset) {
-      this.fieldValues[field.id] = [...preset.values]
-      this.fieldDropdownOpen[field.id] = false
-    },
-    isFieldVisible(field) {
-      if (!field.visibleWhen) {
-        return true
-      }
-
-      const sourceValue = this.fieldValues[field.visibleWhen.fieldId]
-
-      if (field.visibleWhen.includesAny) {
-        if (Array.isArray(sourceValue)) {
-          return field.visibleWhen.includesAny.some(value => sourceValue.includes(value))
-        }
-
-        return field.visibleWhen.includesAny.includes(sourceValue)
-      }
-
-      if (field.visibleWhen.equals !== undefined) {
-        return sourceValue === field.visibleWhen.equals
-      }
-
-      return true
-    },
-    fieldSummary(field) {
-      if (field.type === 'select') {
-        const selectedOption = field.options.find(option => option.value === this.fieldValues[field.id])
-
-        return selectedOption?.label || field.placeholder || 'Select an option'
-      }
-
-      const selectedOptions = field.options.filter(option => this.fieldValue(field.id).includes(option.value))
-
-      if (selectedOptions.length === 0) {
-        return field.placeholder || 'Select options'
-      }
-
-      if (selectedOptions.length === field.options.length) {
-        return field.allSelectedLabel || 'All selected'
-      }
-
-      if (selectedOptions.length === 1) {
-        return selectedOptions[0].label
-      }
-
-      return `${selectedOptions.length} ${field.selectionNoun || 'options'} selected`
-    },
-    isFieldDropdownOpen(fieldId) {
-      return Boolean(this.fieldDropdownOpen[fieldId])
-    },
-    toggleFieldDropdown(fieldId) {
-      this.fieldDropdownOpen = {
-        ...this.fieldDropdownOpen,
-        [fieldId]: !this.isFieldDropdownOpen(fieldId)
-      }
-    },
-    selectOption(fieldId, optionValue) {
-      this.fieldValues = {
-        ...this.fieldValues,
-        [fieldId]: optionValue
-      }
-      this.fieldDropdownOpen = {
-        ...this.fieldDropdownOpen,
-        [fieldId]: false
-      }
-    },
-    toggleOption(fieldId, optionValue) {
-      const field = this.allSelectedNotificationTypeFields.find(field => field.id === fieldId)
-      const option = field?.options.find(option => option.value === optionValue)
-
-      if (field && option && this.isOptionDisabled(field, option)) {
-        return
-      }
-
-      const currentValues = this.fieldValue(fieldId)
-      const nextValues = currentValues.includes(optionValue)
-        ? currentValues.filter(value => value !== optionValue)
-        : [...currentValues, optionValue]
-
-      this.fieldValues = {
-        ...this.fieldValues,
-        [fieldId]: nextValues
-      }
-    },
-    selectedExclusiveGroup(field) {
-      const selectedOptions = field.options.filter(option => this.fieldValue(field.id).includes(option.value))
-      const groupedOption = selectedOptions.find(option => option.exclusiveGroup)
-
-      return groupedOption?.exclusiveGroup || ''
-    },
-    isOptionDisabled(field, option) {
-      if (this.fieldValue(field.id).includes(option.value)) {
-        return false
-      }
-
-      const selectedGroup = this.selectedExclusiveGroup(field)
-
-      return Boolean(selectedGroup && option.exclusiveGroup && option.exclusiveGroup !== selectedGroup)
-    },
-    allFieldOptionsSelected(field) {
-      const currentValues = this.fieldValue(field.id)
-      const selectableOptions = this.selectableOptions(field)
-
-      return selectableOptions.length > 0 && selectableOptions.every(option => currentValues.includes(option.value))
-    },
-    bulkActionLabel(field) {
-      if (field.selectAll === false) {
-        return 'Clear selection'
-      }
-
-      return this.allFieldOptionsSelected(field) ? 'Clear all' : 'Select all'
-    },
-    toggleAll(field) {
-      if (field.selectAll === false) {
-        this.fieldValues = {
-          ...this.fieldValues,
-          [field.id]: []
-        }
-        return
-      }
-
-      const selectableOptions = this.selectableOptions(field)
-
-      this.fieldValues = {
-        ...this.fieldValues,
-        [field.id]: this.allFieldOptionsSelected(field) ? [] : selectableOptions.map(option => option.value)
-      }
-    },
-    selectableOptions(field) {
-      return field.options.filter(option => !this.isOptionDisabled(field, option))
-    },
-    save() {
-      if (!this.canSave || this.saving) {
-        return
-      }
-
-      this.$emit('save', {
-        entityType: this.entityType,
-        entityName: this.entityName,
-        entityIdentifier: this.entityIdentifier,
-        notificationType: this.selectedNotificationTypeId,
-        values: this.visibleFieldValues()
-      })
-    },
-    visibleFieldValues() {
-      return this.selectedNotificationTypeFields
-        .filter(field => field.type !== 'readonly')
-        .reduce((values, field) => ({
-          ...values,
-          [field.id]: field.id === 'serviceAlertTypes' && this.initialAlertWildcard &&
-            this.allFieldOptionsSelected(field) ? [] : this.fieldValues[field.id]
-        }), {})
-    }
+    if (deliveryReady.value) {
+      open.value = false
+      window.dispatchEvent(new CustomEvent('travigo-toast', { detail: { message: 'Notifications saved.', type: 'success' } }))
+    } else view.value = 'saved'
+  } catch (failure) {
+    if (current !== session) return
+    error.value = (savedCount ? `${savedCount} saved. ` : '') + (failure.response?.status === 409
+      ? 'Rule limit reached. Remove a notification to add more.' : 'Could not save all changes. Try again.')
+  } finally {
+    if (current === session) busy.value = false
   }
 }
 </script>
+
+<style scoped>
+.choice { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; font-size: .875rem; font-weight: 500; }
+.choice input { width: 1.15rem; height: 1.15rem; accent-color: var(--brand-blue); flex-shrink: 0; }
+.chip { border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: .65rem; padding: 0 .65rem; min-height: 2.5rem; font-size: .825rem; font-weight: 600; }
+.chip[aria-pressed=true] { color: white; background: var(--brand-blue); border-color: var(--brand-blue); }
+</style>

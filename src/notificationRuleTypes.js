@@ -12,12 +12,12 @@ export const NOTIFICATION_DAYS_OF_WEEK = Object.freeze([
   'Sunday'
 ])
 
-const PLATFORM_EVENT_TYPES = new Set([
+export const PLATFORM_EVENT_TYPES = new Set([
   REALTIME_JOURNEY_PLATFORM_SET,
   REALTIME_JOURNEY_PLATFORM_CHANGED
 ])
 
-const SERVICE_ALERT_TYPE_OPTIONS = [
+export const SERVICE_ALERT_TYPE_OPTIONS = [
   { value: 'Information', label: 'Service update' },
   { value: 'Warning', label: 'Service warning' },
   { value: 'AccessibilityIssue', label: 'Accessibility issue' },
@@ -33,96 +33,66 @@ const SERVICE_ALERT_TYPE_OPTIONS = [
   { value: 'JourneyCancelled', label: 'Journey cancelled' }
 ]
 
-const REALTIME_JOURNEY_EVENT_OPTIONS = [
-  { value: 'RealtimeJourneyCreated', label: 'Created' },
-  { value: 'RealtimeJourneyActivelyTracked', label: 'Actively tracked' },
-  { value: REALTIME_JOURNEY_PLATFORM_SET, label: 'Platform set' },
+export const JOURNEY_EVENTS = [
+  { value: 'RealtimeJourneyCancelled', label: 'Journey cancelled' },
+  { value: REALTIME_JOURNEY_PLATFORM_SET, label: 'Platform announced' },
   { value: REALTIME_JOURNEY_PLATFORM_CHANGED, label: 'Platform changed' },
-  { value: 'RealtimeJourneyCancelled', label: 'Cancelled' },
-  { value: 'RealtimeJourneyOverlayCreated', label: 'Replaced' },
-  { value: 'RealtimeJourneyLocationTextChanged', label: 'Location text changed' },
-  { value: 'RealtimeJourneyNextStopChanged', label: 'Next stop changed' }
+  { value: 'RealtimeJourneyOverlayCreated', label: 'Journey replaced' },
+  { value: 'RealtimeJourneyCreated', label: 'Live journey updates start' },
+  { value: 'RealtimeJourneyActivelyTracked', label: 'Vehicle tracking starts' },
+  { value: 'RealtimeJourneyLocationTextChanged', label: 'Reported location changes' },
+  { value: 'RealtimeJourneyNextStopChanged', label: 'Next stop changes' }
 ]
 
-function notificationDaysField() {
-  return {
-    id: 'daysOfWeek',
-    label: 'Days of week',
-    type: 'multi-select',
-    placeholder: 'Select days',
-    allSelectedLabel: 'Every day',
-    selectionNoun: 'days',
-    description: 'Choose the days when this notification may trigger.',
-    defaultValue: [...NOTIFICATION_DAYS_OF_WEEK],
-    options: NOTIFICATION_DAYS_OF_WEEK.map(day => ({ value: day, label: day }))
-  }
+export const DAY_PRESETS = [
+  { label: 'Every day', values: NOTIFICATION_DAYS_OF_WEEK },
+  { label: 'Weekdays', values: NOTIFICATION_DAYS_OF_WEEK.slice(0, 5) },
+  { label: 'Weekends', values: NOTIFICATION_DAYS_OF_WEEK.slice(5) }
+]
+
+export function sameSelection(a, b) {
+  return a.length === b.length && a.every(value => b.includes(value))
 }
 
-function serviceAlertRuleType() {
-  return {
-    id: 'service-alert',
-    label: 'Service alerts',
-    icon: 'campaign',
-    fields: [
-      {
-        id: 'serviceAlertTypes',
-        label: 'Alert types',
-        type: 'multi-select',
-        placeholder: 'Select alert types',
-        allSelectedLabel: 'All alert types',
-        selectionNoun: 'alert types',
-        description: 'Choose which service alerts should trigger this notification.',
-        options: SERVICE_ALERT_TYPE_OPTIONS
-      },
-      notificationDaysField()
-    ]
+export function journeyStops(path = []) {
+  const stops = new Map()
+  for (const leg of path) {
+    for (const end of ['Origin', 'Destination']) {
+      const stop = leg[end + 'Stop']
+      const value = stop?.PrimaryIdentifier || leg[end + 'StopRef']
+      if (value && !stops.has(value)) stops.set(value, { value, label: stop?.PrimaryName || value })
+    }
   }
+  return [...stops.values()]
 }
 
-function realtimeJourneyRuleType(stopOptions) {
-  return {
-    id: 'realtime-journey',
-    label: 'Live journey change',
-    icon: 'rss_feed',
-    fields: [
-      {
-        id: 'realtimeJourneyEvent',
-        label: 'Journey change',
-        type: 'select',
-        placeholder: 'Select a journey change',
-        description: 'Each notification subscription monitors one event.',
-        options: REALTIME_JOURNEY_EVENT_OPTIONS
-      },
-      {
-        id: 'platformStopRefs',
-        label: 'Stops for platform changes',
-        type: 'multi-select',
-        placeholder: 'Select stops',
-        allSelectedLabel: 'All stops',
-        selectionNoun: 'stops',
-        description: 'Choose the journey stops where platform changes matter.',
-        visibleWhen: {
-          fieldId: 'realtimeJourneyEvent',
-          includesAny: [...PLATFORM_EVENT_TYPES]
-        },
-        options: stopOptions
-      },
-      notificationDaysField()
-    ]
-  }
+export function draftRules(subject, events, alerts, stops, days) {
+  const daysOfWeek = NOTIFICATION_DAYS_OF_WEEK.filter(day => days.includes(day))
+  const rules = events.map(realtimeJourneyEvent => ({
+    ...subject,
+    notificationType: 'realtime-journey',
+    values: {
+      realtimeJourneyEvent, daysOfWeek,
+      platformStopRefs: PLATFORM_EVENT_TYPES.has(realtimeJourneyEvent) ? [...stops] : []
+    }
+  }))
+  if (alerts.length) rules.push({
+    ...subject,
+    notificationType: 'service-alert',
+    values: { serviceAlertTypes: [...alerts], daysOfWeek }
+  })
+  return rules
 }
 
-export function notificationRuleTypesForSubject(subjectType, options = {}) {
-  if (!['stop', 'journey', 'service'].includes(String(subjectType || '').toLowerCase())) {
-    return []
+export function sameRule(a, b) {
+  if (a.entityType !== b.entityType || a.entityIdentifier !== b.entityIdentifier ||
+      a.notificationType !== b.notificationType || !sameSelection(a.values.daysOfWeek, b.values.daysOfWeek)) return false
+  if (a.notificationType === 'service-alert') {
+    const types = rule => rule.values.serviceAlertTypes.length ? rule.values.serviceAlertTypes : SERVICE_ALERT_TYPE_OPTIONS.map(option => option.value)
+    return sameSelection(types(a), types(b))
   }
-
-  const ruleTypes = [serviceAlertRuleType()]
-  if (String(subjectType).toLowerCase() === 'journey') {
-    ruleTypes.push(realtimeJourneyRuleType(options.stopOptions || []))
-  }
-
-  return ruleTypes
+  return a.values.realtimeJourneyEvent === b.values.realtimeJourneyEvent &&
+    sameSelection(a.values.platformStopRefs, b.values.platformStopRefs)
 }
 
 function referenceValues(rule) {

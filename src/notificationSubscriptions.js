@@ -51,7 +51,7 @@ function entityDisplayName(entityType, entity) {
   }
 
   if (entityType === 'Service') {
-    return entity?.ServiceName || ''
+    return entity?.ServiceName || entity?.PrimaryName || ''
   }
 
   const path = entity?.Path || []

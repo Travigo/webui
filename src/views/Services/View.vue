@@ -39,6 +39,7 @@
         </router-link>
         <p v-else class="ui-body">{{ operatorName }}</p>
       </div>
+      <EntityActionButtons entity-type="Service" :entity-name="service.PrimaryName || serviceTitle" :entity-identifier="serviceId" shape="square" />
     </header>
 
     <section class="ui-panel">
@@ -84,6 +85,7 @@
 </template>
 
 <script>
+import EntityActionButtons from '@/components/EntityActionButtons.vue'
 import ServiceIcon from '@/components/ServiceIcon.vue'
 import DatasourceAttributes from '@/components/DatasourceAttributes.vue'
 import LoadingState from '@/components/LoadingState.vue'
@@ -98,6 +100,7 @@ import Utils from '@/utils'
 export default {
   name: 'ServicesView',
   components: {
+    EntityActionButtons,
     ServiceIcon,
     DatasourceAttributes,
     LoadingState,
