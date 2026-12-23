@@ -184,7 +184,7 @@
         <template v-else>
           <div
             v-for="target in notificationTargets"
-            v-bind:key="notificationTargetToken(target)"
+            v-bind:key="notificationTargetKey(target)"
             class="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 last:border-b-0 dark:border-slate-800"
           >
             <div class="flex min-w-0 items-center gap-3">
@@ -199,12 +199,12 @@
             <button
               type="button"
               class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-red-500/10 dark:text-red-300 dark:hover:bg-red-500/20"
-              :disabled="deletingNotificationToken === notificationTargetToken(target)"
+              :disabled="deletingNotificationKey === notificationTargetKey(target)"
               :aria-label="`Remove ${notificationTargetName(target)}`"
               @click="openDeleteNotificationTargetConfirm(target)"
             >
-              <span class="material-symbols-outlined text-[20px]" :class="{ 'animate-spin': deletingNotificationToken === notificationTargetToken(target) }">
-                {{ deletingNotificationToken === notificationTargetToken(target) ? 'progress_activity' : 'delete' }}
+              <span class="material-symbols-outlined text-[20px]" :class="{ 'animate-spin': deletingNotificationKey === notificationTargetKey(target) }">
+                {{ deletingNotificationKey === notificationTargetKey(target) ? 'progress_activity' : 'delete' }}
               </span>
             </button>
           </div>
@@ -219,7 +219,7 @@
       icon="delete"
       size="sm"
       close-label="Close notification device removal"
-      :close-disabled="deletingNotificationToken !== ''"
+      :close-disabled="deletingNotificationKey !== ''"
       body-class="space-y-4 p-4 sm:p-5"
       @close="closeDeleteNotificationTargetConfirm"
     >
@@ -227,7 +227,7 @@
                 <button
                   type="button"
                   class="inline-flex h-11 items-center justify-center rounded-xl bg-slate-100 px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-                  :disabled="deletingNotificationToken !== ''"
+                  :disabled="deletingNotificationKey !== ''"
                   @click="closeDeleteNotificationTargetConfirm"
                 >
                   Cancel
@@ -235,13 +235,13 @@
                 <button
                   type="button"
                   class="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-red-600 px-4 text-sm font-bold text-white shadow-lg shadow-red-600/20 transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-70"
-                  :disabled="deletingNotificationToken !== ''"
+                  :disabled="deletingNotificationKey !== ''"
                   @click="confirmDeleteNotificationTarget"
                 >
-                  <span class="material-symbols-outlined text-[20px]" :class="{ 'animate-spin': deletingNotificationToken !== '' }">
-                    {{ deletingNotificationToken !== '' ? 'progress_activity' : 'delete' }}
+                  <span class="material-symbols-outlined text-[20px]" :class="{ 'animate-spin': deletingNotificationKey !== '' }">
+                    {{ deletingNotificationKey !== '' ? 'progress_activity' : 'delete' }}
                   </span>
-                  {{ deletingNotificationToken !== '' ? 'Removing...' : 'Remove device' }}
+                  {{ deletingNotificationKey !== '' ? 'Removing...' : 'Remove device' }}
                 </button>
               </div>
     </Modal>
@@ -279,7 +279,7 @@ export default {
       fareProfileSaved: false,
       loadingNotificationTargets: false,
       settingUpNotifications: false,
-      deletingNotificationToken: '',
+      deletingNotificationKey: '',
       confirmDeleteNotificationTargetOpen: false,
       notificationTargetPendingDelete: undefined,
       notificationTargetsError: '',
@@ -477,7 +477,7 @@ export default {
       }
     },
     openDeleteNotificationTargetConfirm(target) {
-      if (!this.notificationTargetToken(target) || this.deletingNotificationToken) {
+      if (!this.notificationTargetKey(target) || this.deletingNotificationKey) {
         return
       }
 
@@ -485,7 +485,7 @@ export default {
       this.confirmDeleteNotificationTargetOpen = true
     },
     closeDeleteNotificationTargetConfirm() {
-      if (this.deletingNotificationToken) {
+      if (this.deletingNotificationKey) {
         return
       }
 
@@ -494,17 +494,17 @@ export default {
     },
     async confirmDeleteNotificationTarget() {
       const target = this.notificationTargetPendingDelete
-      const token = this.notificationTargetToken(target)
+      const key = this.notificationTargetKey(target)
 
-      if (!token || this.deletingNotificationToken) {
+      if (!key || this.deletingNotificationKey) {
         return
       }
 
-      this.deletingNotificationToken = token
+      this.deletingNotificationKey = key
 
       try {
         await this.notify.deleteNotificationTarget(this.auth0, target)
-        this.notificationTargets = this.notificationTargets.filter(notificationTarget => this.notificationTargetToken(notificationTarget) !== token)
+        this.notificationTargets = this.notificationTargets.filter(notificationTarget => this.notificationTargetKey(notificationTarget) !== key)
         this.confirmDeleteNotificationTargetOpen = false
         this.notificationTargetPendingDelete = undefined
         this.showToast(`${this.notificationTargetName(target)} removed.`, 'success')
@@ -512,16 +512,17 @@ export default {
         console.log(error)
         this.showToast('Notification device could not be removed.', 'error')
       } finally {
-        this.deletingNotificationToken = ''
+        this.deletingNotificationKey = ''
       }
     },
-    notificationTargetToken(target) {
-      return this.notify.getNotificationTargetToken(target)
+    notificationTargetKey(target) {
+      return this.notify.getNotificationTargetKey(target)
     },
     notificationTargetName(target) {
-      return this.notify.getNotificationTargetName(target, 'This browser')
+      return this.notify.getNotificationTargetName(target, 'Browser')
     },
     notificationTargetDescription(target) {
+      if (!this.notify.getNotificationTargetToken(target)) return 'Delivery paused. Open Travigo on this device to reconnect.'
       const modifiedAt = target.ModificationDateTime || target.modificationDateTime
 
       if (!modifiedAt) {

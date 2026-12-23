@@ -5,8 +5,21 @@ import { UAParser } from "ua-parser-js"
 import { getApiAccessToken } from "@/auth"
 
 const PUSH_NOTIFICATION_TARGET_DEVICE_TYPE = "PWA"
-const REMOVED_NOTIFICATION_TOKENS_STORAGE_KEY = "travigo_removed_notification_tokens"
+const DEVICE_ID_KEY = "travigo_notification_device_id"
 const FIREBASE_VAPID_KEY = "BLbDyMEaWm3gNuSdan4mGyihI-R5vEUB-ANqH5pp8AczAOWSt7mVamXD4CiRREXV0Xh0qlPKa7jVyv2aPxP1S5E"
+
+async function getDeviceID() {
+  const existing = localStorage.getItem(DEVICE_ID_KEY)
+  if (existing) return existing
+
+  // Two tabs may start for the first time together.
+  const initialise = () => {
+    const id = localStorage.getItem(DEVICE_ID_KEY) || crypto.randomUUID()
+    localStorage.setItem(DEVICE_ID_KEY, id)
+    return id
+  }
+  return navigator.locks ? navigator.locks.request(DEVICE_ID_KEY, initialise) : initialise()
+}
 
 function getDeviceInfo() {
   const parser = new UAParser()
@@ -45,6 +58,7 @@ function normaliseDeviceInfo(device) {
 
 export default {
   async setupNotifications(auth0, messagingObj, options = {}) {
+    const user = auth0.user?.sub
     const permission = await this.ensureNotificationPermission(options.force === true)
 
     if (permission !== "granted") {
@@ -61,21 +75,18 @@ export default {
       }
     }
 
-    if (options.force === true) {
-      this.unmarkNotificationTokenRemoved(currentToken)
-    } else if (this.isNotificationTokenRemoved(currentToken)) {
-      return {
-        status: "skipped-removed",
-        token: currentToken
-      }
-    }
-
-    await this.sendTokenToServer(auth0, currentToken)
-
-    return {
-      status: "registered",
-      token: currentToken
-    }
+    const deviceID = await getDeviceID()
+    const auth0token = await getApiAccessToken(auth0)
+    if (!user || auth0.user?.sub !== user || !auth0.isAuthenticated) return { status: 'signed-out' }
+    // Only a user gesture may enrol. Refresh never recreates a removed device.
+    const response = await axios({
+      method: options.force ? 'post' : 'put',
+      url: `${API.URL}/core/account/notificationtoken`,
+      headers: { Authorization: `Bearer ${auth0token}` },
+      data: { deviceID, token: currentToken, ...getDeviceInfo() },
+      timeout: 15000
+    })
+    return { status: response.data.success ? 'registered' : 'unregistered' }
   },
   async ensureNotificationPermission(forceRequest = false) {
     if (!("Notification" in window)) {
@@ -95,20 +106,6 @@ export default {
   async getCurrentToken(messagingObj) {
     return getToken(messagingObj, { vapidKey: FIREBASE_VAPID_KEY })
   },
-  async sendTokenToServer(auth0, fcmToken) {
-    const auth0token = await getApiAccessToken(auth0)
-    const config = {
-      headers: { Authorization: `Bearer ${auth0token}` }
-    }
-    
-    const response = await axios.post(`${API.URL}/core/account/notificationtoken`, {
-      token: fcmToken,
-      ...getDeviceInfo(),
-    }, config)
-
-    console.log('Notification/registerdevice', response.data)
-    return response
-  },
   async listNotificationTargets(auth0) {
     const auth0token = await getApiAccessToken(auth0)
 
@@ -122,20 +119,21 @@ export default {
   async deleteNotificationTarget(auth0, target) {
     const token = this.getNotificationTargetToken(target)
 
-    if (!token) {
+    const deviceID = target?.DeviceID || target?.deviceID
+    if (!deviceID && !token) {
       throw new Error("No notification token set")
     }
 
     const auth0token = await getApiAccessToken(auth0)
     const config = {
       headers: { Authorization: `Bearer ${auth0token}` },
-      data: { token }
+      data: { deviceID, token }
     }
 
-    const response = await axios.delete(`${API.URL}/core/account/notificationtoken`, config)
-    this.markNotificationTokenRemoved(token)
-
-    return response
+    return axios.delete(`${API.URL}/core/account/notificationtoken`, config)
+  },
+  getNotificationTargetKey(target) {
+    return target?.DeviceID || target?.deviceID || this.getNotificationTargetToken(target)
   },
   getNotificationTargetToken(target) {
     return target?.PushNotificationToken || target?.pushNotificationToken || target?.pushnotificationtoken || target?.token || ""
@@ -147,31 +145,5 @@ export default {
     const name = [vendor, model].filter(Boolean).join(' ')
 
     return name || (deviceType === PUSH_NOTIFICATION_TARGET_DEVICE_TYPE ? browserLabel : deviceType || 'Notification device')
-  },
-  getRemovedNotificationTokens() {
-    try {
-      const storedTokens = JSON.parse(localStorage.getItem(REMOVED_NOTIFICATION_TOKENS_STORAGE_KEY) || "[]")
-
-      return Array.isArray(storedTokens) ? storedTokens : []
-    } catch (error) {
-      console.log(error)
-
-      return []
-    }
-  },
-  setRemovedNotificationTokens(tokens) {
-    localStorage.setItem(REMOVED_NOTIFICATION_TOKENS_STORAGE_KEY, JSON.stringify([...new Set(tokens)]))
-  },
-  isNotificationTokenRemoved(token) {
-    return this.getRemovedNotificationTokens().includes(token)
-  },
-  markNotificationTokenRemoved(token) {
-    this.setRemovedNotificationTokens([...this.getRemovedNotificationTokens(), token])
-  },
-  unmarkNotificationTokenRemoved(token) {
-    this.setRemovedNotificationTokens(this.getRemovedNotificationTokens().filter(removedToken => removedToken !== token))
-  },
-  requestPermission() {
-    return this.ensureNotificationPermission(true)
   }
 }

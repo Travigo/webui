@@ -12,6 +12,9 @@ export default {
     ThemeMenu
   },
   computed: {
+    notificationUser() {
+      return !this.auth0.isLoading && this.auth0.isAuthenticated ? this.auth0.user?.sub : null
+    },
     isDev() { return process.env.NODE_ENV === 'development' },
     isFullscreen() { return this.$route.meta.fullscreen === true },
     isDataImporter() { return this.$route.name === 'admin/importer' },
@@ -20,7 +23,10 @@ export default {
   data () {
     return {
       auth0: useAuth0(),
-      notify: notify,
+      notificationFailures: 0,
+      syncingUser: null,
+      notificationTimer: null,
+      notificationRetry: null,
       darkMode: false,
       offline: !isConnected(),
       unsubscribeConnectivity: undefined,
@@ -63,6 +69,23 @@ export default {
     }
   },
   methods: {
+    async syncNotifications() {
+      const user = this.notificationUser
+      if (!user || this.offline || document.hidden || this.syncingUser === user) return
+      window.clearTimeout(this.notificationRetry)
+      this.syncingUser = user
+      try {
+        const result = await notify.setupNotifications(this.auth0, this.$messaging)
+        if (result.status === 'no-token') throw new Error('No notification token')
+        if (user === this.notificationUser) this.notificationFailures = 0
+      } catch {
+        if (user === this.notificationUser && ++this.notificationFailures === 1) {
+          this.notificationRetry = window.setTimeout(this.syncNotifications, 60000)
+        }
+      } finally {
+        if (this.syncingUser === user) this.syncingUser = null
+      }
+    },
     initTheme() {
       this.systemThemeQuery?.removeEventListener('change', this.handleSystemThemeChange)
       this.systemThemeQuery = window.matchMedia('(prefers-color-scheme: dark)')
@@ -152,6 +175,10 @@ export default {
     }
   },
   watch: {
+    notificationUser() {
+      this.notificationFailures = 0
+      this.syncNotifications()
+    },
     $route: {
       immediate: true,
       handler(to, from) {
@@ -168,17 +195,17 @@ export default {
   },
   mounted() {
     window.addEventListener('travigo-toast', this.showToast)
+    document.addEventListener('visibilitychange', this.syncNotifications)
     this.unsubscribeConnectivity = subscribeToConnectivity(online => {
       this.offline = !online
+      if (online) this.$nextTick(this.syncNotifications)
     })
-
-    this.$nextTick(function () {
-      if (this.auth0.isAuthenticated) {
-        notify.setupNotifications(this.auth0, this.$messaging).catch(error => console.log(error))
-      }
-    })
+    this.notificationTimer = window.setInterval(this.syncNotifications, 60 * 60 * 1000)
   },
   beforeUnmount() {
+    window.clearInterval(this.notificationTimer)
+    window.clearTimeout(this.notificationRetry)
+    document.removeEventListener('visibilitychange', this.syncNotifications)
     this.systemThemeQuery?.removeEventListener('change', this.handleSystemThemeChange)
     window.removeEventListener('travigo-toast', this.showToast)
     this.unsubscribeConnectivity?.()
@@ -238,6 +265,11 @@ export default {
     >
       <span class="material-symbols-outlined text-[19px]">cloud_off</span>
       Offline — showing saved data where available
+    </div>
+    <div v-if="notificationFailures >= 2" role="alert"
+      class="mx-auto mt-4 max-w-5xl px-4 text-sm font-bold text-amber-800 sm:px-8 lg:max-w-6xl lg:px-10 dark:text-amber-200">
+      Travigo couldn’t check push notifications on this device. You may miss alerts.
+      <button type="button" class="underline" :disabled="!!syncingUser" @click="syncNotifications">Retry</button>
     </div>
     <main class="h-full">
       <div 

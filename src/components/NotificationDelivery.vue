@@ -44,7 +44,7 @@ export default {
       this.registered = false
       this.error = ''
       try {
-        const targets = await notify.listNotificationTargets(this.auth0)
+        const targets = (await notify.listNotificationTargets(this.auth0)).filter(target => notify.getNotificationTargetToken(target))
         if (this.busy || this.registered) return
         this.count = targets.length
         this.$emit('ready', this.count > 0)
