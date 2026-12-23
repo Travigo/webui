@@ -49,9 +49,9 @@ export function linkedJourneys(journey, { serviceDate, now = Date.now(), fromCac
 
     links.push({
       to,
-      isWorking: Boolean(date),
-      label: direction + (date ? ' working' : ' journey'),
-      route: [working?.Origin, working?.Destination].filter(Boolean).join(' → '),
+      label: direction + ' journey',
+      route: [working?.Origin, working?.Destination].filter(Boolean)
+        .map(name => journey.Service?.TransportType === 'Rail' ? name.replace(/\s+rail station$/i, '') : name).join(' → '),
       scheduled: scheduled.isValid ? scheduled.toFormat('HH:mm') : '',
       dateLabel: showDate ? scheduled.toFormat('d LLL') : '',
       liveLabel,

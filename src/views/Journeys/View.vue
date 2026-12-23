@@ -305,26 +305,27 @@
           compact
         />
 
-        <section v-if="linkedJourneyItems.length" class="border-t border-(--ui-divider) pt-3" aria-labelledby="journey-workings-heading">
-          <h2 id="journey-workings-heading" class="text-sm font-bold text-(--ui-text)">{{ linkedJourneyItems.some(item => item.isWorking) ? 'Train workings' : 'Linked journeys' }}</h2>
-          <p v-if="linkedJourneyItems.some(item => item.isWorking)" class="mt-0.5 text-xs text-(--ui-muted)">Vehicle workings, not passenger connections.</p>
-          <ul class="mt-1 divide-y divide-(--ui-divider)">
+        <section v-if="linkedJourneyItems.length" aria-labelledby="journey-workings-heading">
+          <h2 id="journey-workings-heading" class="mb-2 text-sm font-bold text-(--ui-text)">
+            Linked journeys
+          </h2>
+          <ul class="divide-y divide-(--ui-divider) rounded-xl border border-(--ui-divider)">
             <li v-for="item in linkedJourneyItems" :key="item.label">
               <router-link
                 :to="item.to"
-                class="flex min-h-11 items-center gap-2 rounded-sm py-1.5 transition hover:text-brand-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
+                class="group flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-(--ui-subtle) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
               >
-                <span class="min-w-0 flex-1">
-                  <span class="block wrap-anywhere text-xs">
-                    <span class="font-medium text-(--ui-muted)">{{ item.label }}</span>
-                    <template v-if="item.route"><span aria-hidden="true"> · </span><span class="font-semibold text-(--ui-text)">{{ item.route }}</span></template>
-                  </span>
-                  <span v-if="item.scheduled || item.liveLabel" class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs tabular-nums">
-                    <span v-if="item.scheduled" class="text-(--ui-muted)">{{ item.scheduled }} scheduled<span v-if="item.dateLabel"> · {{ item.dateLabel }}</span></span>
-                    <span v-if="item.liveLabel" class="font-semibold" :class="item.cancelled ? 'ui-time-cancelled' : item.delayed ? 'ui-time-delayed' : 'text-(--ui-text)'">{{ item.liveLabel }}</span>
-                  </span>
+                <span v-if="item.scheduled" class="shrink-0 text-center tabular-nums">
+                  <span class="sr-only">Scheduled departure </span>
+                  <span class="block font-bold text-(--ui-text)">{{ item.scheduled }}</span>
+                  <span v-if="item.dateLabel" class="block text-xs text-(--ui-muted)">{{ item.dateLabel }}</span>
                 </span>
-                <span class="material-symbols-outlined shrink-0 text-[18px] text-(--ui-muted)" aria-hidden="true">chevron_right</span>
+                <span class="min-w-0 flex-1 wrap-anywhere">
+                  <span class="block font-semibold" :class="item.route ? 'text-xs text-(--ui-muted)' : 'text-sm text-(--ui-text)'">{{ item.label }}</span>
+                  <span v-if="item.route" class="block text-sm font-semibold text-balance text-(--ui-text)">{{ item.route }}</span>
+                  <span v-if="item.liveLabel" class="block text-xs font-semibold text-balance tabular-nums" :class="item.cancelled ? 'ui-time-cancelled' : item.delayed ? 'ui-time-delayed' : 'text-(--ui-text)'">{{ item.liveLabel }}</span>
+                </span>
+                <span class="material-symbols-outlined shrink-0 text-[18px] text-(--ui-muted) group-hover:text-brand-blue" aria-hidden="true">chevron_right</span>
               </router-link>
             </li>
           </ul>
@@ -445,7 +446,7 @@
           </dl>
         </section>
 
-        <section v-if="!hasRailFacilities && !hasOccupancyDetails && !hasDetailedRailDetails && !vehicleDetailItems.length" class="rounded-xl bg-amber-50 px-3 py-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+        <section v-if="!linkedJourneyItems.length && !hasRailFacilities && !hasOccupancyDetails && !hasDetailedRailDetails && !vehicleDetailItems.length" class="rounded-xl bg-amber-50 px-3 py-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
           No extra journey details are available.
         </section>
       </div>
