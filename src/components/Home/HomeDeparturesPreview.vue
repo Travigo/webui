@@ -76,6 +76,7 @@ import ServiceIcon from '@/components/ServiceIcon.vue'
 import HomePanelHeader from './HomePanelHeader.vue'
 import Pretty from '@/pretty'
 import { isConnected, subscribeToConnectivity } from '@/offline/connectivity'
+import { liveInfo } from '@/trip.mjs'
 import { boardCountdown, boardDepartureStatus } from '@/components/Stops/boardTime.mjs'
 import { HOME_BOARD_ROW_LIMIT, homeBoardStops, homeDepartureJourneyRoute, loadHomeBoards, mergeHomeDepartures } from './homeDepartureBoards.mjs'
 
@@ -128,7 +129,7 @@ export default {
           journeyRoute: homeDepartureJourneyRoute(row),
           clock,
           countdown: boardCountdown(row.time, now),
-          status: this.stale ? { label: 'Last checked', timeClass: '' } : boardDepartureStatus(row.departure)
+          status: this.stale ? { label: 'Last checked', timeClass: '' } : boardDepartureStatus(row.departure, liveInfo(row.departure.Journey?.RealtimeJourney, now).live)
         }
       })
     },

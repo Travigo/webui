@@ -25,30 +25,32 @@
 </template>
 
 <script>
+import { liveInfo } from '@/trip.mjs'
 import { boardDepartureStatus } from './Stops/boardTime.mjs'
 
 export default {
   props: {
     journey: {},
+    now: Number,
     departure: {}
   },
 
   computed: {
     journeyDepartureType() {
       if (this.journey !== undefined) {
+        if (this.journey.RealtimeJourney?.Cancelled) return 'Cancelled'
+        if (!liveInfo(this.journey.RealtimeJourney, this.now || Date.now()).live) return 'Scheduled'
         if (this.journey.RealtimeJourney !== undefined && this.journey.RealtimeJourney !== null 
              && this.journey.RealtimeJourney?.Reliability == 'LocationWithoutTrack'
              && this.journey.RealtimeJourney.ActivelyTracked) {
           return 'RealtimeTrackedUnreliable'
-        } else if (this.journey.RealtimeJourney !== undefined && this.journey.RealtimeJourney !== null && this.journey.RealtimeJourney.Cancelled) {
-          return 'Cancelled'
         } else if (this.journey.RealtimeJourney !== undefined && this.journey.RealtimeJourney !== null && this.journey.RealtimeJourney.ActivelyTracked) {
           return 'RealtimeTracked'
         } else {
           return 'Scheduled'
         }
       } else if (this.departure !== undefined) {
-        const { label } = boardDepartureStatus(this.departure)
+        const { label } = boardDepartureStatus(this.departure, liveInfo(this.departure.Journey?.RealtimeJourney, this.now || Date.now()).live)
         return { Cancelled: 'Cancelled', Delayed: 'Delayed', Live: 'RealtimeTracked',
           'Live estimate': 'LiveEstimate', Scheduled: 'Scheduled' }[label]
       } else {

@@ -1,4 +1,5 @@
 <script>
+import TripMonitor from '@/components/TripMonitor.vue'
 import UserOrLogin from '@/components/UserOrLogin.vue'
 import ThemeMenu from '@/components/ThemeMenu.vue'
 import { useAuth0 } from '@auth0/auth0-vue'
@@ -8,6 +9,7 @@ import { isConnected, subscribeToConnectivity } from '@/offline/connectivity'
 export default {
   name: 'App',
   components: {
+    TripMonitor,
     UserOrLogin,
     ThemeMenu
   },
@@ -280,6 +282,7 @@ export default {
           'max-w-5xl lg:max-w-[100rem]': !this.isFullscreen && this.isDataImporter
         }"
       >
+        <TripMonitor v-show="showChrome && !isFullscreen" />
         <router-view v-slot="{ Component, route }">
           <Transition name="ui-fade" @leave="(_, remove) => remove()">
             <div v-if="Component" :key="route.name" class="h-full">

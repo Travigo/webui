@@ -42,3 +42,10 @@ test('legacy delays, cancellations and timetable-only rows keep their colours', 
   })
   assert.deepEqual(boardDepartureStatus({ Type: 'Scheduled' }), { label: 'Scheduled', timeClass: '' })
 })
+
+test('stale and unconfirmed times have no green live badge', () => {
+  for (const Type of ['Estimated', 'RealtimeTracked']) {
+    assert.deepEqual(boardDepartureStatus({ Type, Delayed: false }, false), { label: '', timeClass: '' })
+    assert.equal(boardDepartureStatus({ Type, Delayed: true }, false).label, 'Delayed')
+  }
+})

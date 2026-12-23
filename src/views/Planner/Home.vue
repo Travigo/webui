@@ -101,27 +101,27 @@
 
           <section class="grid gap-4 sm:grid-cols-2" aria-label="Journey time and preferences">
             <div>
-              <span class="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">When</span>
-              <div class="grid grid-cols-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+              <span class="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">When<span v-if="timeMode !== 'now'" class="ml-2 font-medium normal-case">{{ timezoneForSearch }}</span></span>
+              <div class="grid grid-cols-3 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
                 <button
                   v-for="option in timeModeOptions"
                   :key="option.value"
                   type="button"
-                  class="min-h-11 rounded-xl px-3 text-sm font-bold transition"
+                  class="min-h-11 rounded-xl px-1 text-sm font-bold transition"
                   :class="timeMode === option.value ? 'bg-white text-brand-blue shadow-sm dark:bg-slate-950 dark:text-brand-blue-light' : 'text-slate-500 dark:text-slate-400'"
                   :aria-pressed="timeMode === option.value"
-                  @click="timeMode = option.value"
+                  @click="selectTimeMode(option.value)"
                 >
                   {{ option.label }}
                 </button>
               </div>
               <input
-                v-if="timeMode === 'depart'"
+                v-if="timeMode !== 'now'"
                 id="planner-departure-time"
                 v-model="departureDateTime"
                 type="datetime-local"
                 class="mt-2 h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 shadow-sm focus:border-brand-blue focus:ring-brand-blue dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                aria-label="Departure date and time"
+                :aria-label="timeMode === 'arrive' ? 'Arrival date and time' : 'Departure date and time'"
               >
             </div>
 
@@ -205,11 +205,15 @@ export default {
       formError: '',
       timeModeOptions: [
         { value: 'now', label: 'Leave now' },
-        { value: 'depart', label: 'Depart at' }
+        { value: 'depart', label: 'Depart at' },
+        { value: 'arrive', label: 'Arrive by' }
       ]
     }
   },
   computed: {
+    timezoneForSearch() {
+      return (this.timeMode === 'arrive' ? this.destinationMeta.timezone : this.originMeta.timezone) || DateTime.local().zoneName
+    },
     hasEndpoints() {
       return Boolean(this.destinationStop) && (this.originMode === 'stop' ? Boolean(this.originStop) : Boolean(this.originLocation))
     },
@@ -245,6 +249,11 @@ export default {
         return {}
       }
     },
+    selectTimeMode(mode) {
+      const leavingNow = this.timeMode === 'now'
+      this.timeMode = mode
+      if (leavingNow) this.departureDateTime = DateTime.now().setZone(this.timezoneForSearch).plus({ minutes: mode === 'arrive' ? 60 : 5 }).toFormat("yyyy-MM-dd'T'HH:mm")
+    },
     restoreForm() {
       const saved = this.readSavedPlanner()
       const query = this.$route.query
@@ -274,11 +283,11 @@ export default {
       }
 
       const requestedDateTime = this.queryValue(query.datetime)
-      const timezone = this.queryValue(query.originTimezone) || this.originMeta.timezone || DateTime.local().zoneName
+      const timezone = this.timezoneForSearch
       const parsed = requestedDateTime ? DateTime.fromISO(requestedDateTime).setZone(timezone) : null
-      this.departureDateTime = parsed?.isValid && parsed > DateTime.now()
+      this.departureDateTime = parsed?.isValid
         ? parsed.toFormat("yyyy-MM-dd'T'HH:mm")
-        : DateTime.now().plus({ minutes: 5 }).startOf('minute').toFormat("yyyy-MM-dd'T'HH:mm")
+        : DateTime.now().setZone(timezone).plus({ minutes: this.timeMode === 'arrive' ? 60 : 5 }).startOf('minute').toFormat("yyyy-MM-dd'T'HH:mm")
     },
     rememberEndpoint(type, stop) {
       const meta = stop ? {
@@ -326,10 +335,10 @@ export default {
       this.formError = ''
     },
     plannerDateTime() {
-      if (this.timeMode !== 'depart') return ''
-      const timezone = this.originMeta.timezone || DateTime.local().zoneName
+      if (this.timeMode === 'now') return ''
+      const timezone = this.timezoneForSearch
       const datetime = DateTime.fromISO(this.departureDateTime, { zone: timezone })
-      return datetime.isValid ? datetime.toISO() : ''
+      return datetime.isValid && datetime.toFormat("yyyy-MM-dd'T'HH:mm") === this.departureDateTime ? datetime.toISO() : ''
     },
     savePlanner() {
       try {
@@ -353,8 +362,8 @@ export default {
       }
 
       const datetime = this.plannerDateTime()
-      if (this.timeMode === 'depart' && !datetime) {
-        this.formError = 'Choose a valid departure date and time.'
+      if (this.timeMode !== 'now' && !datetime) {
+        this.formError = 'Choose a valid date and time.'
         return
       }
 

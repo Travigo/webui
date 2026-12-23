@@ -51,11 +51,8 @@
           class="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-bold"
           :class="journeyStatus.classes"
         >
-          <DepartureTypeIcon :journey="journey"/>
+          <DepartureTypeIcon :journey="journey" :now="currentTime"/>
           {{ journeyStatus.label }}
-          <time v-if="showLiveAge" :datetime="realtimeLastUpdatedAt.toISOString()" :title="realtimeLastUpdatedAt.toLocaleString()">
-            · {{ realtimeUpdateAgeLabel }}
-          </time>
         </span>
         <span
           v-if="journeyFromCache || realtimeStale"
@@ -93,6 +90,24 @@
         </template>
         <template v-else>{{ journeyHeaderTitle }}</template>
       </h1>
+      <div v-if="monitorLeg">
+        <details class="text-sm text-(--ui-muted)">
+          <summary class="cursor-pointer py-2">{{ journeyPoints[monitorLeg.board].stop.PrimaryName }} → {{ journeyPoints[monitorLeg.alight].stop.PrimaryName }} · Change stops</summary>
+          <div class="grid gap-2 sm:grid-cols-2">
+            <label>From
+              <select :value="monitorLeg.board" @change="tripBoard = Number($event.target.value)" class="block min-h-11 w-full rounded-lg bg-(--ui-subtle) px-2">
+                <option v-for="(point, i) in journeyPoints.slice(0, monitorLeg.alight)" :key="i" :value="i">{{ point.stop.PrimaryName }}</option>
+              </select>
+            </label>
+            <label>To
+              <select :value="monitorLeg.alight" @change="tripAlight = Number($event.target.value)" class="block min-h-11 w-full rounded-lg bg-(--ui-subtle) px-2">
+                <option v-for="(point, i) in journeyPoints" :key="i" :value="i" :disabled="i <= monitorLeg.board">{{ point.stop.PrimaryName }}</option>
+              </select>
+            </label>
+          </div>
+        </details>
+        <TripActions :legs="[monitorLeg]" single />
+      </div>
 
       <button
         v-if="progress && currentTab !== 'timeline'"
@@ -339,7 +354,7 @@
         </section>
 
         <section
-          v-if="journey?.RealtimeJourney?.ActivelyTracked && realtimeLastUpdatedAt"
+          v-if="journey?.RealtimeJourney?.ActivelyTracked && realtimeLastUpdatedAt && !realtimeStale"
           class="rounded-xl border border-green-100 bg-green-50 px-4 py-3 dark:border-green-900/50 dark:bg-green-950/30"
         >
           <p class="text-xs font-bold uppercase tracking-wide text-green-800 dark:text-green-300">Last realtime update</p>
@@ -526,6 +541,8 @@
 </template>
 
 <script>
+import TripActions from '@/components/TripActions.vue'
+import { liveInfo, pointIndex } from '@/trip.mjs'
 import { journeyTab, journeyTabQuery } from '@/detailTabs.mjs'
 import { linkedJourneys } from './linkedJourneys.mjs'
 import { liveProgress } from './liveProgress.mjs'
@@ -560,6 +577,8 @@ export default {
       utils: Utils,
       journey: null,
       journeyPoints: [],
+      tripBoard: null,
+      tripAlight: null,
 
       serviceAlerts: [],
 
@@ -611,6 +630,7 @@ export default {
     };
   },
   components: {
+    TripActions,
     Alert,
     ServiceIcon,
     AccessibilityInformation,
@@ -641,6 +661,22 @@ export default {
 
       return origin && destination ? `${origin} → ${destination}` : destination
     },
+    monitorLeg() {
+      const points = this.journeyPoints
+      if (!this.journeyServiceDate || points.length < 2) return null
+      const query = this.$route.query
+      const from = this.tripBoard ?? pointIndex(points, query.from, query.board)
+      const board = from >= 0 && from < points.length - 1 ? from : 0
+      const to = this.tripAlight ?? pointIndex(points, query.to, query.alight, board + 1)
+      const alight = to > board && to < points.length ? to : points.length - 1
+      return {
+        scheduledDeparture: this.journey.ScheduledDepartures?.[board],
+        amendedPath: this.journey.AmendedPath,
+        journeyRef: this.journey.PrimaryIdentifier, serviceDate: this.journeyServiceDate,
+        origin: points[board].stopRef, destination: points[alight].stopRef, board, alight,
+        originName: points[board].stop.PrimaryName, destinationName: points[alight].stop.PrimaryName
+      }
+    },
     journeyStatus() {
       if (this.journey?.RealtimeJourney?.Cancelled) {
         return {
@@ -649,18 +685,10 @@ export default {
         }
       }
 
-      if (this.journey?.RealtimeJourney?.ActivelyTracked && !this.realtimeStale) {
-        return {
-          label: 'Live tracking',
-          classes: 'bg-green-50 text-green-700'
-        }
-      }
-
-      const realtime = this.journey?.RealtimeJourney
+      const info = liveInfo(this.journey?.RealtimeJourney, this.currentTime)
       return {
-        label: realtime?.ActivelyTracked || (realtime?.Stops && this.realtimeStale) ? 'Last known times'
-          : Object.keys(realtime?.Stops || {}).length ? 'Estimated times' : 'Timetable times',
-        classes: 'bg-slate-100 text-slate-600'
+        label: info.label,
+        classes: info.live && !this.realtimeStale ? 'bg-green-50 text-green-700' : 'bg-slate-100 text-slate-600'
       }
     },
     linkedJourneyItems() {
@@ -686,7 +714,7 @@ export default {
     realtimeStale() {
       return Boolean(
         this.journey?.RealtimeJourney &&
-        (this.journeyFromCache || (this.journeyUpdatedAt && this.currentTime - this.journeyUpdatedAt.getTime() > 2 * 60 * 1000))
+        (this.journeyFromCache || (this.realtimeLastUpdatedAt && this.currentTime - this.realtimeLastUpdatedAt.getTime() >= 300000) || (this.journeyUpdatedAt && this.currentTime - this.journeyUpdatedAt.getTime() > 2 * 60 * 1000))
       )
     },
     realtimeTooOld() {
@@ -697,11 +725,8 @@ export default {
     },
     realtimeLastUpdatedAt() {
       const realtimeJourney = this.journey?.RealtimeJourney
-      const candidates = [realtimeJourney?.ModificationDateTime, realtimeJourney?.VehicleLocationObservedAt]
-        .map(value => value ? new Date(value) : null)
-        .filter(value => value && !Number.isNaN(value.getTime()))
-
-      return candidates.length ? new Date(Math.max(...candidates.map(value => value.getTime()))) : null
+      const stamp = liveInfo(realtimeJourney, this.currentTime).timestamp
+      return stamp ? new Date(stamp) : null
     },
     realtimeUpdateAgeLabel() {
       return this.realtimeLastUpdatedAt
@@ -928,10 +953,6 @@ export default {
       const [vehicleItem] = this.vehicleDetailItems
       return vehicleItem ? { icon: this.transportIcon(this.journey?.Service?.TransportType), label: vehicleItem.value, action: 'Vehicle details' } : null
     },
-    showLiveAge() {
-      const realtime = this.journey?.RealtimeJourney
-      return realtime?.ActivelyTracked && !realtime.Cancelled && !this.realtimeStale && this.realtimeLastUpdatedAt
-    },
     progress() {
       return liveProgress(this.journeyPoints, this.journey?.RealtimeJourney, this.realtimeStale)
     },
@@ -977,6 +998,7 @@ export default {
       if (this.$route.name !== 'journeys/view') return
       this.journey = null
       this.journeyPoints = []
+      this.tripBoard = this.tripAlight = null
       this.serviceAlerts = []
       this.stopServiceAlerts = {}
       this.doorSideByStop = {}

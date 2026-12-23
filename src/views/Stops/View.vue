@@ -146,6 +146,8 @@
       </template>
     </StopDeparturesTable>
 
+    <StationReliability v-if="stop?.PrimaryIdentifier" :key="stop.PrimaryIdentifier" :stop="stop.PrimaryIdentifier" />
+
     <DatasourceAttributes :datasources="utils.getDatasources(stop, stop.Services, serviceAlerts, stopDetails)" />
 
   </div>
@@ -348,6 +350,7 @@
 </template>
 
 <script>
+import StationReliability from '@/components/Stops/StationReliability.vue'
 import { stopTab, stopTabQuery } from '@/detailTabs.mjs'
 import ServiceIcon from '@/components/ServiceIcon.vue'
 import AccessibilityInformation from '@/components/AccessibilityInformation.vue'
@@ -458,6 +461,7 @@ export default {
     }
   },
   components: {
+    StationReliability,
     ServiceIcon,
     AccessibilityInformation,
     Alert,

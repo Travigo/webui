@@ -13,7 +13,7 @@ export function boardCountdown(time, now) {
   return minutes === 0 ? 'Due' : `${minutes} min`
 }
 
-export function boardDepartureStatus(departure) {
+export function boardDepartureStatus(departure, fresh = true) {
   if (departure.Type === 'Cancelled') {
     return { label: 'Cancelled', timeClass: 'ui-time-cancelled line-through decoration-2' }
   }
@@ -21,6 +21,7 @@ export function boardDepartureStatus(departure) {
   if (departure.Delayed === true || (departure.Type === 'Estimated' && departure.Delayed == null)) {
     return { label: 'Delayed', timeClass: 'ui-time-delayed' }
   }
+  if (!fresh && ['RealtimeTracked', 'Estimated'].includes(departure.Type)) return { label: '', timeClass: '' }
   if (departure.Type === 'Estimated') {
     return { label: 'Live estimate', timeClass: 'ui-time-live' }
   }

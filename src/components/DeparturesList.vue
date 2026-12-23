@@ -21,7 +21,7 @@
 
       <component
         :is="departure.Journey.PrimaryIdentifier ? 'router-link' : 'div'"
-        :to="departure.Journey.PrimaryIdentifier ? { name: 'journeys/view', params: { id: departure.Journey.PrimaryIdentifier }, query: { date: journeyRunDate(departure, index) } } : undefined"
+        :to="departure.Journey.PrimaryIdentifier ? { name: 'journeys/view', params: { id: departure.Journey.PrimaryIdentifier }, query: journeyQuery(departure, index) } : undefined"
         class="grid min-w-0 scroll-mt-36 scroll-mb-24 grid-cols-[2.5rem_minmax(0,1fr)_auto_4rem] items-center gap-2 px-3 py-2.5 transition max-[359px]:gap-1 max-[359px]:px-2 sm:grid-cols-[3rem_minmax(0,1fr)_auto_5rem] sm:gap-4 sm:px-4 sm:py-3"
         :class="{ 'hover:bg-slate-50 dark:hover:bg-slate-800/70': departure.Journey.PrimaryIdentifier }"
       >
@@ -51,6 +51,7 @@
           <p v-if="departure.Journey.Service?.ServiceName" class="mt-1 text-xs leading-snug text-(--ui-muted) wrap-anywhere">
             {{ departure.Journey.Service.ServiceName }}
           </p>
+          <p class="mt-1 text-[11px] text-(--ui-muted)">{{ boardEvidence(departure) }}</p>
         </div>
 
         <div v-board-change:platform="departure" class="rounded-lg text-center">
@@ -94,6 +95,7 @@
       <div class="flex-auto my-auto">
         <div>
           {{ departure.DestinationDisplay }}
+          <p class="text-xs text-(--ui-muted)">{{ boardEvidence(departure) }}</p>
         </div>
         <div class="text-xs">
           <router-link :to="{'name': 'operators/view', params: {'id': departure.Journey.Operator.PrimaryIdentifier}}" v-if="departure.Journey.Operator !== undefined">
@@ -103,12 +105,12 @@
       </div>
       <div class="my-auto text-right flex-shrink-0">
         <router-link 
-          :to="{'name': 'journeys/view', params: {'id': departure.Journey.PrimaryIdentifier}, query: {'date': journeyRunDate(departure, index)}}"
+          :to="{'name': 'journeys/view', params: {'id': departure.Journey.PrimaryIdentifier}, query: journeyQuery(departure, index)}"
           v-if="departure.Journey.PrimaryIdentifier !=''"
         >
-          <DepartureTimeView :departure="departure" :stop="stop" />
+          <DepartureTimeView :now="now" :departure="departure" :stop="stop" />
         </router-link>
-        <DepartureTimeView :departure="departure" :stop="stop" v-else />
+        <DepartureTimeView :now="now" :departure="departure" :stop="stop" v-else />
       </div>
     </div>
   </div>
@@ -116,6 +118,7 @@
 
 
 <script>
+import { liveInfo } from '@/trip.mjs'
 import ServiceIcon from '@/components/ServiceIcon.vue'
 import DepartureTimeView from '@/components/Stops/DepartureTimeView.vue'
 import { boardCountdown, boardDepartureStatus } from './Stops/boardTime.mjs'
@@ -267,10 +270,18 @@ export default {
       return departure.Type == 'Cancelled'
     },
     boardStatus(departure) {
-      return boardDepartureStatus(departure).label
+      return boardDepartureStatus(departure, this.boardInfo(departure).live).label
+    },
+    boardInfo(departure) {
+      if (!departure.Journey?.RealtimeJourney && departure.Type === 'Estimated') return { label: 'Estimate from previous service', live: false }
+      if (!departure.Journey?.RealtimeJourney && departure.Type === 'RealtimeTracked') return { label: 'Update · age unknown', live: false }
+      return liveInfo(departure.Type === 'Scheduled' ? null : departure.Journey?.RealtimeJourney, this.now || Date.now())
+    },
+    boardEvidence(departure) {
+      return this.isCancelled(departure) ? '' : this.boardInfo(departure).label
     },
     boardTimeClass(departure) {
-      return boardDepartureStatus(departure).timeClass
+      return boardDepartureStatus(departure, this.boardInfo(departure).live).timeClass
     },
     alertsFor(departure) {
       const seenAlertKeys = new Set()
@@ -362,6 +373,14 @@ export default {
     },
     departureDayLabel(index) {
       return this.normalisedDepartureDates[index]?.toFormat('cccc d LLL') || ''
+    },
+    journeyQuery(departure, index) {
+      const arrival = this.boardType === 'arrivals'
+      return {
+        date: this.journeyRunDate(departure, index),
+        [arrival ? 'to' : 'from']: this.stop?.PrimaryIdentifier,
+        [arrival ? 'alight' : 'board']: departure.JourneyStopIndex
+      }
     },
     journeyRunDate(departure, index = -1) {
       if (departure.ServiceDate) return departure.ServiceDate

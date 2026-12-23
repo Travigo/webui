@@ -35,6 +35,7 @@
         <p class="mt-2 pl-7 text-xs leading-5 text-(--ui-muted) sm:pl-8">{{ searchDescription }} · {{ preferenceSummary }}</p>
       </header>
 
+      <p v-if="$route.query.exclude" class="text-sm text-(--ui-muted)">Showing alternatives that avoid the selected journey.</p>
       <section class="min-w-0" aria-labelledby="journey-results-heading">
         <div class="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1">
           <div class="min-w-0">
@@ -83,7 +84,7 @@
         <div v-else-if="journeyPlans.length === 0" class="p-4 sm:p-5">
           <div class="rounded-xl bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">
             <p class="font-black">No journeys found</p>
-            <p class="mt-1">Try a later time, allow more changes, or increase the walking distance.</p>
+            <p class="mt-1">Try another time, allow more changes, or increase the walking distance.</p>
             <router-link :to="editRoute" class="mt-3 inline-flex min-h-11 items-center rounded-xl bg-amber-100 px-3 font-bold text-amber-950 dark:bg-amber-400/20 dark:text-amber-100">Change search</router-link>
           </div>
         </div>
@@ -143,6 +144,10 @@
             </button>
           </template>
         </div>
+        <nav v-if="!loadingResults && !error" class="mt-3 flex justify-between gap-3 text-sm font-bold" aria-label="Journey times">
+          <button class="ui-panel min-h-11 flex-1 px-2" type="button" @click="page(true)">← Earlier journeys</button>
+          <button class="ui-panel min-h-11 flex-1 px-2" type="button" @click="page(false)">Later journeys →</button>
+        </nav>
       </section>
     </main>
 
@@ -157,6 +162,7 @@
       @close="selectedJourneyPlan = undefined"
     >
       <div v-if="selectedJourneyPlan" class="space-y-3">
+        <TripActions :search="$route.query" :legs="monitorLegs(routeItems(selectedJourneyPlan))" />
         <details v-if="selectedFare" class="group rounded-lg border border-(--ui-divider)">
           <summary class="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-(--ui-muted) hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-brand-blue dark:hover:bg-slate-800/60 [&::-webkit-details-marker]:hidden">
             <span class="material-symbols-outlined shrink-0 text-[18px]" aria-hidden="true">confirmation_number</span>
@@ -250,6 +256,8 @@
 </template>
 
 <script>
+import TripActions from '@/components/TripActions.vue'
+import { monitorLegs, adjacentSearch, liveInfo } from '@/trip.mjs'
 import { isPartialFare, fareTotal, ticketOptions, ticketCoverage, ticketKey } from '@/plannerFare.mjs'
 import { DateTime } from 'luxon'
 import axios from 'axios'
@@ -262,11 +270,11 @@ import ServiceIcon from '@/components/ServiceIcon.vue'
 import Pretty from '@/pretty'
 import { journeyPlanForDisplay, journeyPlanRouteItems } from '@/plannerRouteItems'
 
-const PLANNER_REQUEST_TIMEOUT_MS = 22000
+const PLANNER_REQUEST_TIMEOUT_MS = 28000
 
 export default {
   name: 'JourneyPlannerSearch',
-  components: { LoadingState, Modal, ServiceIcon },
+  components: { TripActions, LoadingState, Modal, ServiceIcon },
   data () {
     return {
       auth0: useAuth0(),
@@ -305,7 +313,8 @@ export default {
         this.results?.data?.JourneyPlans, this.results?.data?.journeyPlans,
         this.results?.Data?.JourneyPlans, this.results?.Data?.journeyPlans, this.results
       ].find(result => Array.isArray(result))
-      return (resultSet || []).map(journeyPlanForDisplay)
+      const ready = Date.parse(this.$route.query.readyAfter)
+      return (resultSet || []).filter(plan => !ready || Date.parse(plan.StartTime) >= ready).map(journeyPlanForDisplay)
     },
     searchTruncated() {
       return Boolean(this.results?.SearchTruncated || this.results?.searchTruncated || this.results?.data?.SearchTruncated || this.results?.data?.searchTruncated)
@@ -329,10 +338,12 @@ export default {
         partial: 'Showing the journeys found before this search reached its limit.'
       }
     },
+    arriving() { return this.$route.query.timeMode === 'arrive' },
     sortedJourneyPlans() {
       const plans = [...this.journeyPlans]
       if (this.sortMode === 'arrival') return plans.sort((a, b) => this.timestamp(a.ArrivalTime) - this.timestamp(b.ArrivalTime))
       if (this.sortMode === 'changes') return plans.sort((a, b) => this.transferCount(a) - this.transferCount(b) || this.timestamp(a.ArrivalTime) - this.timestamp(b.ArrivalTime))
+      if (this.arriving) return plans.sort((a, b) => this.timestamp(b.StartTime) - this.timestamp(a.StartTime))
       return plans.sort((a, b) => this.recommendationScore(a) - this.recommendationScore(b))
     },
     originName() {
@@ -352,8 +363,8 @@ export default {
     searchDescription() {
       const datetime = this.queryValue(this.$route.query.datetime)
       if (!datetime) return 'Leaving now'
-      const date = DateTime.fromISO(datetime).setZone(this.originTimezone)
-      return date.isValid ? `Depart ${date.toLocaleString({ weekday: 'short', day: 'numeric', month: 'short' })} at ${date.toFormat('HH:mm')}` : 'Selected departure time'
+      const date = DateTime.fromISO(datetime).setZone(this.arriving ? this.destinationTimezone : this.originTimezone)
+      return date.isValid ? `${this.arriving ? 'Arrive by' : 'Depart'} ${date.toLocaleString({ weekday: 'short', day: 'numeric', month: 'short' })} at ${date.toFormat('HH:mm')}` : 'Selected departure time'
     },
     preferenceSummary() {
       const changes = Number(this.queryValue(this.$route.query.maxChanges) || 3)
@@ -439,6 +450,10 @@ export default {
     window.clearInterval(this.clockTimer)
   },
   methods: {
+    monitorLegs,
+    page(earlier) {
+      this.$router.push({ name: 'journeyplanner/search', query: adjacentSearch(this.$route.query, this.journeyPlans, earlier) })
+    },
     queryValue(value) { return Array.isArray(value) ? value[0] : value || '' },
     timestamp(value) { const result = Date.parse(value); return Number.isFinite(result) ? result : Number.POSITIVE_INFINITY },
     journeyPlanKey(plan, index) { return plan.PrimaryIdentifier || plan.Identifier || `${plan.StartTime || 'start'}-${plan.ArrivalTime || 'arrival'}-${index}` },
@@ -537,7 +552,11 @@ export default {
     },
     statusLabel(plan) {
       const items = this.journeyLegs(plan)
-      return items.some(item => this.itemJourney(item)?.RealtimeJourney || /realtime/i.test(String(item?.JourneyType || item?.journeyType || ''))) ? 'Live' : 'Scheduled'
+      const evidence = items.map(item => liveInfo(this.itemJourney(item)?.RealtimeJourney, this.currentTime))
+      if (items.length === 1) return evidence[0].label
+      const live = evidence.filter(info => info.live).length
+      if (!live) return evidence.some(info => info.label !== 'Timetable') ? 'Last known times' : 'Scheduled'
+      return live === items.length ? 'Live' : 'Partly live'
     },
     transferCount(plan) { return Math.max(this.journeyLegs(plan).length - 1, 0) },
     transfersLabel(plan) { const count = this.transferCount(plan); return count === 0 ? 'Direct' : `${count} change${count === 1 ? '' : 's'}` },
@@ -651,7 +670,7 @@ export default {
       return date.isValid ? date.toISODate() : undefined
     },
     journeyRoute(plan, journey, item) {
-      return { name: 'journeys/view', params: { id: this.journeyIdentifier(journey) }, query: { date: this.journeyRunDate(plan, journey, item) } }
+      return { name: 'journeys/view', params: { id: this.journeyIdentifier(journey) }, query: { date: this.journeyRunDate(plan, journey, item), from: item?.OriginStopRef, to: item?.DestinationStopRef, board: item?.JourneyOriginStopIndex, alight: item?.JourneyDestinationStopIndex } }
     },
     normaliseStep(item, index) {
       const journey = this.itemJourney(item)
@@ -681,14 +700,6 @@ export default {
       }
     },
     selectJourneyPlan(plan) {
-      const legs = this.journeyLegs(plan)
-      if (legs.length === 1 && !this.routeItems(plan).some(item => this.isTransferItem(item))) {
-        const journey = this.itemJourney(legs[0])
-        if (this.journeyIdentifier(journey)) {
-          this.$router.push(this.journeyRoute(plan, journey, legs[0]))
-          return
-        }
-      }
       this.selectedJourneyPlan = plan
       this.journeyPlanModalOpen = true
     },
@@ -704,7 +715,8 @@ export default {
         view: 'web'
       }
       const datetime = this.queryValue(this.$route.query.datetime)
-      if (datetime) params.datetime = datetime
+      if (datetime) params[this.arriving ? 'arrive_by' : 'datetime'] = datetime
+      if (this.$route.query.exclude) params.exclude_journey = this.queryValue(this.$route.query.exclude)
       if (Number.isInteger(this.fareProfile.age)) params.fare_age = this.fareProfile.age
       if (this.fareProfile.discount_cards?.length) params.fare_cards = JSON.stringify(this.fareProfile.discount_cards)
       return params
@@ -780,14 +792,14 @@ export default {
       this.closeJourneyPlanModal()
 
       axios.get(`${API.URL}/core/planner/${this.plannerPathSegment(origin)}/${this.plannerPathSegment(destination)}`, {
-        params: this.plannerRequestParams(1, order),
+        params: this.plannerRequestParams(this.arriving ? 3 : 1, order),
         signal: this.requestController.signal,
         timeout: PLANNER_REQUEST_TIMEOUT_MS
       }).then(response => {
         if (token !== this.requestToken) return
         this.results = response.data || {}
         this.loadingResults = false
-        if (this.journeyPlans.length > 0) this.getJourneyAlternatives(origin, destination, token, order)
+        if (!this.arriving && this.journeyPlans.length > 0) this.getJourneyAlternatives(origin, destination, token, order)
       }).catch(error => {
         if (token !== this.requestToken || axios.isCancel(error) || error?.code === 'ERR_CANCELED') return
         console.log(error)
