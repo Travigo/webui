@@ -201,6 +201,13 @@
                 </router-link>
                 <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs font-medium text-(--ui-muted) empty:hidden">
                   <span
+                    v-if="journey.RealtimeAddedStopIndices?.includes(index)"
+                    class="inline-flex items-center gap-1 text-brand-blue dark:text-brand-blue-light"
+                  >
+                    <span class="material-symbols-outlined text-[15px]" aria-hidden="true">add_circle</span>
+                    Added in real time
+                  </span>
+                  <span
                     v-if="stopServiceAlerts[point.stop.PrimaryIdentifier]?.closed"
                     class="rounded-md bg-red-600 px-1.5 py-0.5 text-white"
                   >
@@ -1347,6 +1354,15 @@ export default {
         .then((response) => {
           if (key !== this.journeyResourceKey) return
           let newRealtimeJourney = response.data
+
+          const routeStopRefs = newRealtimeJourney?.RouteStopRefs
+          if (Array.isArray(routeStopRefs) && (
+            routeStopRefs.length !== this.journeyPoints.length ||
+            routeStopRefs.some((ref, index) => ref !== this.journeyPoints[index]?.stopRef)
+          )) {
+            this.getJourney()
+            return
+          }
 
           this.journey.RealtimeJourney = newRealtimeJourney
           this.journeyUpdatedAt = new Date()
