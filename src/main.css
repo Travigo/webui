@@ -126,24 +126,72 @@ html {
 
 .ui-tab-bar__indicator-track {
   position: absolute;
-  inset-inline: 0.25rem;
-  bottom: 0.25rem;
+  inset: 0.25rem 0 0.25rem 0.25rem;
   pointer-events: none;
 }
 
 .ui-tab-bar__indicator {
-  width: calc((100% + 0.25rem) / var(--tab-count));
-  padding-inline: 0.5rem 0.75rem;
+  width: calc(100% / var(--tab-count));
+  height: 100%;
+  padding-right: 0.25rem;
   transform: translateX(calc(var(--tab-index) * 100%));
   transition: transform var(--motion-tab) var(--motion-ease-out);
 }
 
 .ui-tab-bar__indicator::after {
-  display: block;
+  position: absolute;
+  inset: auto 0.75rem 0 0.5rem;
   height: 2px;
   border-radius: 1px;
   background: var(--brand-pink);
   content: '';
+}
+
+@supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+  .ui-disclosure::details-content {
+    interpolate-size: allow-keywords;
+    height: 0;
+    overflow: clip;
+    opacity: 0;
+    transition: height var(--motion-sheet) var(--motion-ease-out),
+      opacity var(--motion-reveal) ease,
+      content-visibility var(--motion-sheet) allow-discrete;
+  }
+
+  .ui-disclosure[open]::details-content {
+    height: auto;
+    opacity: 1;
+  }
+}
+
+/* Keep the contents at natural height while the wrapper opens or closes. */
+.ui-expand-enter-active,
+.ui-expand-leave-active {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  overflow: clip;
+  transition: grid-template-rows var(--motion-sheet) var(--motion-ease-out),
+    opacity var(--motion-reveal) ease;
+}
+
+.ui-expand-enter-from,
+.ui-expand-leave-to {
+  grid-template-rows: minmax(0, 0fr);
+  opacity: 0;
+}
+
+.ui-expand-leave-active {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ui-board-reveal {
+    animation: board-reveal var(--motion-reveal) var(--motion-ease-out);
+  }
+
+  @keyframes board-reveal {
+    from { opacity: 0.5; transform: translateY(4px); }
+  }
 }
 
 .ui-fade-enter-active,

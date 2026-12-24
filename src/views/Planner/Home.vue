@@ -68,13 +68,15 @@
 
               <button
                 type="button"
-                class="absolute right-5 top-[7.55rem] z-20 flex h-11 w-11 items-center justify-center rounded-full border-4 border-slate-50 bg-white text-brand-blue shadow-md transition hover:scale-105 hover:bg-brand-blue/10 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:scale-100 dark:border-slate-800 dark:bg-slate-950 dark:text-brand-blue-light dark:disabled:text-slate-600 sm:right-7"
+                class="absolute right-5 top-[7.55rem] z-20 flex h-11 w-11 items-center justify-center rounded-full border-4 border-slate-50 bg-white text-brand-blue shadow-md transition motion-safe:hover:scale-105 hover:bg-brand-blue/10 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:scale-100 dark:border-slate-800 dark:bg-slate-950 dark:text-brand-blue-light dark:disabled:text-slate-600 sm:right-7"
                 :disabled="originMode !== 'stop' || !originStop || !destinationStop"
                 aria-label="Swap origin and destination"
                 title="Swap origin and destination"
                 @click="swapStops"
               >
-                <span class="material-symbols-outlined text-[21px]">swap_vert</span>
+                <span class="material-symbols-outlined text-[21px] transition-transform duration-(--motion-sheet)"
+                  :class="{ 'rotate-180': stopsReversed }"
+                >swap_vert</span>
               </button>
 
               <div class="border-t border-slate-200 pt-3 dark:border-slate-700">
@@ -102,30 +104,38 @@
           <section class="grid gap-4 sm:grid-cols-2" aria-label="Journey time and preferences">
             <div>
               <span class="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">When<span v-if="timeMode !== 'now'" class="ml-2 font-medium normal-case">{{ timezoneForSearch }}</span></span>
-              <div class="grid grid-cols-3 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+              <div class="relative grid grid-cols-3 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+                <span
+                  aria-hidden="true"
+                  class="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-xl bg-white shadow-sm transition-transform duration-(--motion-tab) ease-(--motion-ease-out) dark:bg-slate-950"
+                  :class="{ 'translate-x-full': timeMode === 'depart', 'translate-x-[200%]': timeMode === 'arrive' }"
+                ></span>
                 <button
                   v-for="option in timeModeOptions"
                   :key="option.value"
                   type="button"
-                  class="min-h-11 rounded-xl px-1 text-sm font-bold transition"
-                  :class="timeMode === option.value ? 'bg-white text-brand-blue shadow-sm dark:bg-slate-950 dark:text-brand-blue-light' : 'text-slate-500 dark:text-slate-400'"
+                  class="relative min-h-11 rounded-xl px-1 text-sm font-bold transition-colors duration-(--motion-feedback)"
+                  :class="timeMode === option.value ? 'text-brand-blue dark:text-brand-blue-light' : 'text-slate-500 dark:text-slate-400'"
                   :aria-pressed="timeMode === option.value"
                   @click="selectTimeMode(option.value)"
                 >
                   {{ option.label }}
                 </button>
               </div>
-              <input
-                v-if="timeMode !== 'now'"
-                id="planner-departure-time"
-                v-model="departureDateTime"
-                type="datetime-local"
-                class="mt-2 h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 shadow-sm focus:border-brand-blue focus:ring-brand-blue dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                :aria-label="timeMode === 'arrive' ? 'Arrival date and time' : 'Departure date and time'"
-              >
+              <Transition name="departure-time">
+                <div v-if="timeMode !== 'now'" class="h-14">
+                  <input
+                    id="planner-departure-time"
+                    v-model="departureDateTime"
+                    type="datetime-local"
+                    class="mt-2 h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 shadow-sm focus:border-brand-blue focus:ring-brand-blue dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                    :aria-label="timeMode === 'arrive' ? 'Arrival date and time' : 'Departure date and time'"
+                  >
+                </div>
+              </Transition>
             </div>
 
-            <details class="group rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-950">
+            <details class="ui-disclosure group self-start rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-950">
               <summary class="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 text-sm font-bold text-slate-800 dark:text-slate-100">
                 <span class="flex items-center gap-2">
                   <span class="material-symbols-outlined text-[20px] text-slate-400">tune</span>
@@ -137,7 +147,7 @@
                     </span>
                   </span>
                 </span>
-                <span class="material-symbols-outlined text-[20px] text-slate-400 transition group-open:rotate-180">expand_more</span>
+                <span class="material-symbols-outlined text-[20px] text-slate-400 transition-transform duration-(--motion-sheet) group-open:rotate-180">expand_more</span>
               </summary>
               <div class="space-y-3 border-t border-slate-100 p-3 dark:border-slate-800">
                 <label class="block text-xs font-bold text-slate-600 dark:text-slate-300">
@@ -190,6 +200,7 @@ export default {
   components: { SearchBar },
   data () {
     return {
+      stopsReversed: false,
       originMode: 'stop',
       originStop: '',
       originLocation: undefined,
@@ -330,6 +341,7 @@ export default {
     },
     swapStops() {
       if (this.originMode !== 'stop' || !this.originStop || !this.destinationStop) return
+      this.stopsReversed = !this.stopsReversed
       ;[this.originStop, this.destinationStop] = [this.destinationStop, this.originStop]
       ;[this.originMeta, this.destinationMeta] = [this.destinationMeta, this.originMeta]
       this.formError = ''
@@ -388,3 +400,17 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+.departure-time-enter-active,
+.departure-time-leave-active {
+  overflow: clip;
+  transition: height var(--motion-sheet) var(--motion-ease-out), opacity var(--motion-reveal) ease;
+}
+
+.departure-time-enter-from,
+.departure-time-leave-to {
+  height: 0;
+  opacity: 0;
+}
+</style>

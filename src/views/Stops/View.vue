@@ -30,15 +30,15 @@
         >
           <span class="material-symbols-outlined text-[18px]" aria-hidden="true">info</span>
           Stop details
-          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">{{ detailsOpen ? 'expand_less' : 'expand_more' }}</span>
+          <span class="material-symbols-outlined text-[18px] transition-transform duration-(--motion-sheet)" :class="{ 'rotate-180': detailsOpen }" aria-hidden="true">expand_more</span>
         </button>
-        <details ref="plannerMenu" class="relative ml-auto shrink-0" @keydown.esc="closePlannerMenu(true)" @focusout="handlePlannerBlur">
+        <details ref="plannerMenu" class="group relative ml-auto shrink-0" @keydown.esc="closePlannerMenu(true)" @focusout="handlePlannerBlur">
           <summary class="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-subtle)] px-2.5 text-sm font-semibold whitespace-nowrap text-[var(--ui-text)] transition-colors duration-(--motion-feedback) hover:border-brand-blue/50 focus-visible:outline-2 focus-visible:outline-brand-blue sm:px-3 [&::-webkit-details-marker]:hidden" aria-label="Plan journey">
             <span class="material-symbols-outlined text-[18px] text-brand-blue" aria-hidden="true">route</span>
             <span>Plan<span class="hidden sm:inline"> journey</span></span>
-            <span class="material-symbols-outlined text-[16px] text-[var(--ui-muted)]" aria-hidden="true">expand_more</span>
+            <span class="material-symbols-outlined text-[16px] text-[var(--ui-muted)] transition-transform duration-(--motion-sheet) group-open:rotate-180" aria-hidden="true">expand_more</span>
           </summary>
-          <div class="absolute right-0 z-50 mt-2 w-44 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-panel)] p-1.5 text-[var(--ui-text)] shadow-xl">
+          <div class="ui-results-reveal absolute right-0 z-50 mt-2 w-44 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-panel)] p-1.5 text-[var(--ui-text)] shadow-xl">
             <router-link
               v-for="direction in [{ field: 'origin', label: 'From this stop', icon: 'arrow_outward' }, { field: 'destination', label: 'To this stop', icon: 'login' }]"
               :key="direction.field"
@@ -52,33 +52,37 @@
           </div>
         </details>
       </div>
-      <div v-show="detailsOpen" id="stop-details" class="mt-2 space-y-2 border-t border-(--ui-divider) pt-3">
-        <HorizontalScrollFade v-if="visibleServices.length > 0" class="-mx-1" track-class="gap-2 px-1 pb-1">
-          <router-link
-            v-for="service in visibleServices"
-            :key="service.PrimaryIdentifier"
-            :to="{ name: 'services/view', params: { id: service.PrimaryIdentifier } }"
-            class="shrink-0"
-          >
-            <ServiceIcon
-              class="h-6 rounded-md px-2 text-[0.72rem] font-bold shadow-sm"
-              style="line-height: 32px"
-              :service="service"
-            />
-          </router-link>
-        </HorizontalScrollFade>
+      <Transition name="ui-expand">
+        <div v-show="detailsOpen" id="stop-details" :inert="!detailsOpen">
+          <div class="mt-2 space-y-2 border-t border-(--ui-divider) pt-3">
+            <HorizontalScrollFade v-if="visibleServices.length > 0" class="-mx-1" track-class="gap-2 px-1 pb-1">
+              <router-link
+                v-for="service in visibleServices"
+                :key="service.PrimaryIdentifier"
+                :to="{ name: 'services/view', params: { id: service.PrimaryIdentifier } }"
+                class="shrink-0"
+              >
+                <ServiceIcon
+                  class="h-6 rounded-md px-2 text-[0.72rem] font-bold shadow-sm"
+                  style="line-height: 32px"
+                  :service="service"
+                />
+              </router-link>
+            </HorizontalScrollFade>
 
-        <IconPillRow
-          class="min-w-0 max-sm:[&>button]:min-w-11 max-sm:[&>button]:px-1.5"
-          :chips="amenityChips"
-          :loading="loadingStopDetails"
-          :error="stopDetailsError"
-          loading-label="Loading amenities"
-          error-label="Amenities unavailable"
-          empty-label="No amenities listed"
-          @select="openAmenityModal"
-        />
-      </div>
+            <IconPillRow
+              class="min-w-0 max-sm:[&>button]:min-w-11 max-sm:[&>button]:px-1.5"
+              :chips="amenityChips"
+              :loading="loadingStopDetails"
+              :error="stopDetailsError"
+              loading-label="Loading amenities"
+              error-label="Amenities unavailable"
+              empty-label="No amenities listed"
+              @select="openAmenityModal"
+            />
+          </div>
+        </div>
+      </Transition>
     </PageHeader>
 
     <AccessibilityInformation

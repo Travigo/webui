@@ -218,10 +218,10 @@
       </div>
     </section>
 
-    <details class="ui-panel group px-4 sm:px-5" :open="statsOpen" @toggle="toggleStats">
+    <details class="ui-disclosure ui-panel group px-4 sm:px-5" :open="statsOpen" @toggle="toggleStats">
       <summary class="flex min-h-14 cursor-pointer list-none items-center justify-between gap-2">
         <span class="ui-section-title">Network summary</span>
-        <span class="material-symbols-outlined text-xl group-open:rotate-180" aria-hidden="true">expand_more</span>
+        <span class="material-symbols-outlined text-xl transition-transform duration-(--motion-sheet) group-open:rotate-180" aria-hidden="true">expand_more</span>
       </summary>
       <p v-if="statsGeneratedAt" class="mb-2 text-xs font-medium text-slate-600 dark:text-slate-300">Generated {{ statsGeneratedAt }}</p>
 

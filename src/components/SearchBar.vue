@@ -74,7 +74,7 @@
       <span class="material-symbols-outlined text-[20px]">close</span>
     </button>
   </div>
-  <ul :id="resultsListId" role="listbox" class="relative z-30 mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg shadow-slate-200/70" v-if="searchResults.length > 0">
+  <ul :id="resultsListId" role="listbox" class="ui-results-reveal relative z-30 mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg shadow-slate-200/70" v-if="searchResults.length > 0">
     <li v-for="(result, index) in searchResults" v-bind:key="stopIdentifier(result) || index">
       <button
         type="button"
@@ -154,7 +154,7 @@
             @click="toggleFilter(section.id, option.id)"
           >
             <span
-              class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+              class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors duration-(--motion-feedback)"
               :class="isFilterSelected(section.id, option.id) ? 'bg-brand-blue text-white' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'"
             >
               <span class="material-symbols-outlined text-[21px] leading-none">{{ option.icon }}</span>
@@ -163,8 +163,8 @@
               <span class="block text-sm font-bold leading-tight">{{ option.label }}</span>
             </span>
             <span
-              class="material-symbols-outlined text-[20px]"
-              :class="isFilterSelected(section.id, option.id) ? 'text-brand-blue dark:text-brand-blue-light' : 'text-slate-300 dark:text-slate-600'"
+              class="material-symbols-outlined text-[20px] transition-transform duration-(--motion-reveal) ease-(--motion-ease-out)"
+              :class="isFilterSelected(section.id, option.id) ? 'text-brand-blue dark:text-brand-blue-light' : 'scale-90 text-slate-300 dark:text-slate-600'"
             >
               {{ isFilterSelected(section.id, option.id) ? 'check_circle' : 'radio_button_unchecked' }}
             </span>

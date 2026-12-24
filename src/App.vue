@@ -403,6 +403,21 @@ export default {
   box-shadow: var(--ui-shadow);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  nav[aria-label="Primary"] a .material-symbols-outlined {
+    transition: transform var(--motion-reveal) var(--motion-ease-out);
+  }
+
+  .bottom-nav-active .material-symbols-outlined,
+  .desktop-nav-active .material-symbols-outlined {
+    transform: translateY(-1px) scale(1.06);
+  }
+
+  nav[aria-label="Primary"] a:active .material-symbols-outlined {
+    transform: scale(0.92);
+  }
+}
+
 .bottom-nav-active {
   color: #696aad;
 }

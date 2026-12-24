@@ -5,7 +5,7 @@
   <Notice v-else-if="this.departures.length == 0" type="warning" class="m-3">
     No upcoming {{ boardType }} at this stop
   </Notice>
-  <div v-else-if="variant === 'compact'" class="divide-y divide-slate-100 dark:divide-slate-800">
+  <div v-else-if="variant === 'compact'" class="ui-board-reveal divide-y divide-slate-100 dark:divide-slate-800">
     <div v-if="emptyTodayDateLabel" class="px-3 py-2">
       <div class="text-center text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
         Today · {{ emptyTodayDateLabel }}
@@ -22,18 +22,18 @@
       <component
         :is="departure.Journey.PrimaryIdentifier ? 'router-link' : 'div'"
         :to="departure.Journey.PrimaryIdentifier ? { name: 'journeys/view', params: { id: departure.Journey.PrimaryIdentifier }, query: journeyQuery(departure, index) } : undefined"
-        class="grid min-w-0 scroll-mt-36 scroll-mb-24 grid-cols-[2.5rem_minmax(0,1fr)_auto_4rem] items-center gap-2 px-3 py-2.5 transition max-[359px]:gap-1 max-[359px]:px-2 sm:grid-cols-[3rem_minmax(0,1fr)_auto_5rem] sm:gap-4 sm:px-4 sm:py-3"
-        :class="{ 'hover:bg-slate-50 dark:hover:bg-slate-800/70': departure.Journey.PrimaryIdentifier }"
+        class="grid min-w-0 scroll-mt-36 scroll-mb-24 grid-cols-[2.5rem_minmax(0,1fr)_auto_4rem] items-center gap-2 px-3 py-2.5 transition-colors duration-(--motion-feedback) max-[359px]:gap-1 max-[359px]:px-2 sm:grid-cols-[3rem_minmax(0,1fr)_auto_5rem] sm:gap-4 sm:px-4 sm:py-3"
+        :class="{ 'group/board hover:bg-slate-50 active:bg-brand-blue/10 dark:hover:bg-slate-800/70 dark:active:bg-brand-blue/20': departure.Journey.PrimaryIdentifier }"
       >
         <ServiceIcon
           v-if="departure.Journey.Service?.ServiceName || departure.Journey.Service?.BrandIcon"
-          class="h-10 min-w-10 rounded-lg text-sm shadow-sm max-sm:overflow-hidden max-sm:px-1 max-sm:[&_span.w-full]:truncate sm:h-12 sm:min-w-12 sm:rounded-xl sm:text-base sm:leading-[48px]"
+          class="transition-transform duration-(--motion-feedback) motion-safe:group-active/board:scale-95 motion-safe:group-hover/board:-translate-y-0.5 h-10 min-w-10 rounded-lg text-sm shadow-sm max-sm:overflow-hidden max-sm:px-1 max-sm:[&_span.w-full]:truncate sm:h-12 sm:min-w-12 sm:rounded-xl sm:text-base sm:leading-[48px]"
           :service="departure.Journey.Service"
           :short="departure.Journey.Service?.BrandDisplayMode=='short'"
         />
         <div
           v-else
-          class="flex h-10 min-w-10 items-center justify-center rounded-lg bg-brand-blue text-white shadow-sm sm:h-12 sm:min-w-12 sm:rounded-xl"
+          class="transition-transform duration-(--motion-feedback) motion-safe:group-active/board:scale-95 motion-safe:group-hover/board:-translate-y-0.5 flex h-10 min-w-10 items-center justify-center rounded-lg bg-brand-blue text-white shadow-sm sm:h-12 sm:min-w-12 sm:rounded-xl"
         >
           <span class="material-symbols-outlined text-[24px]">directions_bus</span>
         </div>
