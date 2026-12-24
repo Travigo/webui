@@ -34,7 +34,13 @@ const legs = computed(() => trip.active?.legs || [])
 const now = ref(Date.now())
 const clock = value => value.slice(11, 16)
 function evidence(leg) {
-  return liveInfo(leg.reliability || Date.parse(leg.updatedAt) > 0 ? { ModificationDateTime: leg.updatedAt, VehicleLocationObservedAt: leg.updatedAt, Reliability: leg.reliability } : null, now.value).label
+  if (!leg.reliability && !(Date.parse(leg.updatedAt) > 0)) return 'Timetable'
+  return liveInfo({
+    ModificationDateTime: leg.updatedAt,
+    VehicleLocationObservedAt: leg.updatedAt,
+    Reliability: leg.reliability,
+    TimeoutDurationMinutes: leg.timeoutDurationMinutes
+  }, now.value).label
 }
 function issue(leg) {
   if (leg.cancelled) return 'Service cancelled or route changed'

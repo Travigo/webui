@@ -7,7 +7,15 @@ export function liveInfo(run, now = Date.now()) {
   if (!Number.isFinite(stamp) || stamp <= 0 || stamp > now + 60000) return { label: source + ' · age unknown', live: false }
   const minutes = Math.max(0, Math.floor((now - stamp) / 60000))
   const age = minutes < 1 ? 'just now' : minutes < 60 ? minutes + ' min ago' : Math.floor(minutes / 60) + ' hr ago'
-  return { timestamp: stamp, label: (minutes >= 5 ? 'Stale · ' : '') + source + ' · ' + age, live: minutes < 5 }
+  // Providers can send changes only. Use the record's timeout, bounded by the
+  // board reader's four-hour window. Zero means the store's ten-minute default.
+  let timeout = 5
+  if (run.Reliability === 'ExternalProvided') {
+    const configured = run.TimeoutDurationMinutes ?? 240
+    timeout = configured > 0 ? Math.min(configured, 240) : 10
+  }
+  const live = minutes < timeout
+  return { timestamp: stamp, label: (live ? '' : 'Stale · ') + source + ' · ' + age, live }
 }
 
 export function monitorLegs(items) {
