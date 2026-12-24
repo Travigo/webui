@@ -48,10 +48,13 @@
               :journey-title="departure.DestinationDisplay || 'Journey'"
             />
           </div>
-          <p v-if="departure.Journey.Service?.ServiceName" class="mt-1 text-xs leading-snug text-(--ui-muted) wrap-anywhere">
-            {{ departure.Journey.Service.ServiceName }}
-          </p>
-          <p class="mt-1 text-[11px] text-(--ui-muted)">{{ boardEvidence(departure) }}</p>
+          <div v-if="departure.Journey.Service?.ServiceName || oldUpdate(departure)" class="mt-1 flex min-w-0 items-center gap-1 text-xs text-(--ui-muted)">
+            <span class="truncate">{{ departure.Journey.Service?.ServiceName }}</span>
+            <span v-if="oldUpdate(departure)" class="inline-flex shrink-0 items-center text-amber-700 dark:text-amber-300" :title="oldUpdate(departure)">
+              <span aria-hidden="true" class="material-symbols-outlined text-[14px]">history</span>
+              <span class="sr-only">{{ oldUpdate(departure) }}</span>
+            </span>
+          </div>
         </div>
 
         <div v-board-change:platform="departure" class="rounded-lg text-center">
@@ -95,7 +98,10 @@
       <div class="flex-auto my-auto">
         <div>
           {{ departure.DestinationDisplay }}
-          <p class="text-xs text-(--ui-muted)">{{ boardEvidence(departure) }}</p>
+          <span v-if="oldUpdate(departure)" class="inline-flex items-center text-amber-700 dark:text-amber-300" :title="oldUpdate(departure)">
+            <span aria-hidden="true" class="material-symbols-outlined text-[14px]">history</span>
+            <span class="sr-only">{{ oldUpdate(departure) }}</span>
+          </span>
         </div>
         <div class="text-xs">
           <router-link :to="{'name': 'operators/view', params: {'id': departure.Journey.Operator.PrimaryIdentifier}}" v-if="departure.Journey.Operator !== undefined">
@@ -270,15 +276,17 @@ export default {
       return departure.Type == 'Cancelled'
     },
     boardStatus(departure) {
-      return boardDepartureStatus(departure, this.boardInfo(departure).live).label
+      const status = boardDepartureStatus(departure, this.boardInfo(departure).live)
+      if (status.label === 'Scheduled') return ''
+      return status.label || (departure.Type === 'Estimated' ? 'Estimate' : '')
     },
     boardInfo(departure) {
-      if (!departure.Journey?.RealtimeJourney && departure.Type === 'Estimated') return { label: 'Estimate from previous service', live: false }
-      if (!departure.Journey?.RealtimeJourney && departure.Type === 'RealtimeTracked') return { label: 'Update · age unknown', live: false }
       return liveInfo(departure.Type === 'Scheduled' ? null : departure.Journey?.RealtimeJourney, this.now || Date.now())
     },
-    boardEvidence(departure) {
-      return this.isCancelled(departure) ? '' : this.boardInfo(departure).label
+    oldUpdate(departure) {
+      if (this.isCancelled(departure)) return ''
+      const info = this.boardInfo(departure)
+      return info.timestamp && !info.live ? info.label : ''
     },
     boardTimeClass(departure) {
       return boardDepartureStatus(departure, this.boardInfo(departure).live).timeClass

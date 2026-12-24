@@ -51,15 +51,8 @@
           class="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-bold"
           :class="journeyStatus.classes"
         >
-          <DepartureTypeIcon :journey="journey" :now="currentTime"/>
+          <span class="material-symbols-outlined text-[15px]" aria-hidden="true">{{ journeyStatus.icon }}</span>
           {{ journeyStatus.label }}
-        </span>
-        <span
-          v-if="journeyFromCache || realtimeStale"
-          class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-xs font-bold text-amber-800 dark:bg-amber-500/10 dark:text-amber-200"
-        >
-          <span class="material-symbols-outlined text-[15px]">schedule</span>
-          {{ journeyDataLabel }}
         </span>
         <span v-if="journeyServiceDateLabel">{{ journeyServiceDateLabel }}</span>
       </div>
@@ -353,16 +346,16 @@
           </ul>
         </section>
 
-        <section
-          v-if="journey?.RealtimeJourney?.ActivelyTracked && realtimeLastUpdatedAt && !realtimeStale"
-          class="rounded-xl border border-green-100 bg-green-50 px-4 py-3 dark:border-green-900/50 dark:bg-green-950/30"
-        >
-          <p class="text-xs font-bold uppercase tracking-wide text-green-800 dark:text-green-300">Last realtime update</p>
-          <p class="mt-1 text-sm font-semibold text-green-950 dark:text-green-100">
-            {{ realtimeUpdateAgeLabel }}
-            <time class="ml-1 font-normal text-green-800 dark:text-green-300" :datetime="realtimeLastUpdatedAt.toISOString()">
-              ({{ realtimeLastUpdatedAt.toLocaleString() }})
+        <section v-if="journey.RealtimeJourney || journeyFromCache" class="text-sm">
+          <h2 class="font-bold text-(--ui-text)">Journey data</h2>
+          <p v-if="journey.RealtimeJourney" class="mt-1 text-(--ui-muted)">
+            {{ updateInfo.label }}
+            <time v-if="realtimeLastUpdatedAt" class="block" :datetime="realtimeLastUpdatedAt.toISOString()">
+              {{ realtimeLastUpdatedAt.toLocaleString() }}
             </time>
+          </p>
+          <p v-if="journeyFromCache" class="text-(--ui-muted)">
+            Saved copy<span v-if="journeyUpdatedAt"> · {{ cacheAgeLabel(journeyUpdatedAt, currentTime) }}</span>
           </p>
         </section>
 
@@ -552,7 +545,6 @@ import ServiceIcon from '@/components/ServiceIcon.vue'
 import AccessibilityInformation from '@/components/AccessibilityInformation.vue'
 import Alert from "@/components/Alert.vue"
 import DetailedInformationRail from '@/components/DetailedInformationRail.vue'
-import DepartureTypeIcon from '@/components/DepartureTypeIcon.vue'
 import DatasourceAttributes from "@/components/DatasourceAttributes.vue"
 import EntityActionButtons from '@/components/EntityActionButtons.vue'
 import { callDirectionCancelled, callFullyCancelled } from './callCancellation.mjs'
@@ -635,7 +627,6 @@ export default {
     ServiceIcon,
     AccessibilityInformation,
     DetailedInformationRail,
-    DepartureTypeIcon,
     DatasourceAttributes,
     EntityActionButtons,
     ErrorState,
@@ -677,19 +668,21 @@ export default {
         originName: points[board].stop.PrimaryName, destinationName: points[alight].stop.PrimaryName
       }
     },
+    updateInfo() {
+      return liveInfo(this.journey?.RealtimeJourney, this.currentTime)
+    },
     journeyStatus() {
-      if (this.journey?.RealtimeJourney?.Cancelled) {
-        return {
-          label: 'Cancelled',
-          classes: 'bg-red-50 text-red-700'
-        }
+      const run = this.journey?.RealtimeJourney
+      if (run?.Cancelled) return { label: 'Cancelled', icon: 'cancel', classes: 'bg-red-50 text-red-700' }
+      if (this.journeyFromCache || this.realtimeStale) {
+        const label = this.journeyFromCache ? 'Saved copy'
+          : this.realtimeLastUpdatedAt ? 'Updated ' + cacheAgeLabel(this.realtimeLastUpdatedAt, this.currentTime) : 'Last known'
+        return { label, icon: 'history', classes: 'bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-200' }
       }
-
-      const info = liveInfo(this.journey?.RealtimeJourney, this.currentTime)
-      return {
-        label: info.label,
-        classes: info.live && !this.realtimeStale ? 'bg-green-50 text-green-700' : 'bg-slate-100 text-slate-600'
+      if (this.updateInfo.live) {
+        return { label: run.Reliability === 'ExternalProvided' ? 'Live' : 'Estimate', icon: 'rss_feed', classes: 'bg-green-50 text-green-700' }
       }
+      return { label: run ? 'Last known' : 'Timetable', icon: 'schedule', classes: 'bg-slate-100 text-slate-600' }
     },
     linkedJourneyItems() {
       return linkedJourneys(this.journey, {
@@ -714,7 +707,7 @@ export default {
     realtimeStale() {
       return Boolean(
         this.journey?.RealtimeJourney &&
-        (this.journeyFromCache || (this.realtimeLastUpdatedAt && this.currentTime - this.realtimeLastUpdatedAt.getTime() >= 300000) || (this.journeyUpdatedAt && this.currentTime - this.journeyUpdatedAt.getTime() > 2 * 60 * 1000))
+        (this.journeyFromCache || (this.realtimeLastUpdatedAt && !this.updateInfo.live) || (this.journeyUpdatedAt && this.currentTime - this.journeyUpdatedAt.getTime() > 2 * 60 * 1000))
       )
     },
     realtimeTooOld() {
@@ -724,21 +717,7 @@ export default {
       )
     },
     realtimeLastUpdatedAt() {
-      const realtimeJourney = this.journey?.RealtimeJourney
-      const stamp = liveInfo(realtimeJourney, this.currentTime).timestamp
-      return stamp ? new Date(stamp) : null
-    },
-    realtimeUpdateAgeLabel() {
-      return this.realtimeLastUpdatedAt
-        ? cacheAgeLabel(this.realtimeLastUpdatedAt, this.currentTime)
-        : ''
-    },
-    journeyDataLabel() {
-      if (!this.journeyUpdatedAt) {
-        return 'Saved data'
-      }
-
-      return `${this.journeyFromCache ? 'Saved' : 'Updated'} ${cacheAgeLabel(this.journeyUpdatedAt, this.currentTime)}`
+      return this.updateInfo.timestamp ? new Date(this.updateInfo.timestamp) : null
     },
     detailedRailInfo() {
       return this.journey?.RealtimeJourney?.DetailedRailInformation ||
@@ -1009,6 +988,7 @@ export default {
     }
   },
   methods: {
+    cacheAgeLabel,
     transportIcon(type) {
       return {
         Rail: 'train',

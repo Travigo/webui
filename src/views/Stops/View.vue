@@ -100,7 +100,7 @@
       class="flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 dark:bg-amber-500/10 dark:text-amber-200"
     >
       <span class="material-symbols-outlined text-[17px]">schedule</span>
-      Showing a saved board · {{ lastUpdatedLabel }}
+      Saved board · {{ lastUpdatedLabel }}
     </div>
 
     <StopDeparturesTable
@@ -123,7 +123,6 @@
     >
       <template #controls>
         <BoardTimeControls :timezone="stop.Timezone" :board-type="currentTab" :selected="displayedTimes[currentTab] || ''" :pending="!!$route.query.datetime" @time="selectTime" @now="backToNow">
-          <template #updated><span v-if="lastUpdatedAt"> · {{ lastUpdatedLabel }}</span></template>
           <IconButton icon="refresh" label="Refresh board" shape="square" :disabled="boardLoading" :spinning="boardLoading" @click="refreshView()" />
         </BoardTimeControls>
         <div v-if="boardLoading && boardTakingLong" class="flex flex-wrap items-center gap-x-2 px-3 py-2 text-sm text-slate-600 dark:text-slate-300">
@@ -545,8 +544,7 @@ export default {
         return 'Not updated yet'
       }
 
-      const prefix = this.showingCachedBoard ? 'Cached' : 'Updated'
-      return `${prefix} ${cacheAgeLabel(this.lastUpdatedAt, this.currentTime)}`
+      return cacheAgeLabel(this.lastUpdatedAt, this.currentTime)
     },
     boardLoading() {
       if (this.currentTab === 'arrivals') {

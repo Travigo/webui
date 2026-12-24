@@ -2,7 +2,7 @@
   <div class="flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-slate-100 px-3 py-1.5 sm:py-3 dark:border-slate-800">
     <div class="min-w-0 flex-1 text-sm font-semibold">
       {{ selected ? 'From ' + label : (boardType === 'arrivals' ? 'Upcoming arrivals' : 'Upcoming departures') }}
-      <span class="block text-xs font-normal text-slate-600 dark:text-slate-300">{{ timezone }}<slot name="updated" /></span>
+      <span class="block text-xs font-normal text-slate-600 dark:text-slate-300">{{ timezone }}</span>
     </div>
     <div class="ml-auto flex shrink-0 gap-1.5">
       <button type="button" class="min-h-11 rounded-xl bg-slate-100 px-2.5 text-xs font-bold dark:bg-slate-800 sm:px-3 sm:text-sm" @click="openPicker"><span class="sm:hidden">Change</span><span class="hidden sm:inline">Change time</span></button>
