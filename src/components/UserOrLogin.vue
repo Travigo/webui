@@ -75,6 +75,14 @@
               Settings
             </router-link>
             <router-link
+              :to="{ name: 'account/history' }"
+              @click="closeMenu"
+              class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-slate-700 transition hover:bg-brand-blue/10 hover:text-brand-blue dark:text-slate-200 dark:hover:bg-brand-blue/100/10 dark:hover:text-brand-blue-light"
+            >
+              <span class="material-symbols-outlined text-[20px]">history</span>
+              Journey history
+            </router-link>
+            <router-link
               :to="{ name: 'account/notifications' }"
               @click="closeMenu"
               class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-slate-700 transition hover:bg-brand-blue/10 hover:text-brand-blue dark:text-slate-200 dark:hover:bg-brand-blue/100/10 dark:hover:text-brand-blue-light"

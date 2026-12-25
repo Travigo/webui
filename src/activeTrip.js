@@ -21,7 +21,8 @@ export async function updateTrip(auth, method = 'get', legs, search) {
     const token = await getApiAccessToken(auth)
     if (request !== generation) return
     const response = await axios({
-      method, url: API.URL + '/core/journey_monitor/', headers: { Authorization: 'Bearer ' + token },
+      method: method === 'stop' ? 'delete' : method, url: API.URL + '/core/journey_monitor/', headers: { Authorization: 'Bearer ' + token },
+      params: ['delete', 'stop'].includes(method) ? { historyId: trip.active?.historyId, keepHistory: method === 'stop' } : undefined,
       timeout: 12000, data: legs ? { legs, search: Object.fromEntries(Object.entries(search || {}).filter(([, value]) => typeof value === 'string')) } : undefined
     })
     if (request === generation) {

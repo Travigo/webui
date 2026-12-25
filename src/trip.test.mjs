@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { adjacentSearch, alternativeRoute, liveInfo, monitorLegs, pointIndex } from './trip.mjs'
+import { selectedStops, accessSummary, travelTotals, matchesMonitoredTrip, adjacentSearch, alternativeRoute, liveInfo, monitorLegs, pointIndex } from './trip.mjs'
 
 test('GPS age comes from the observation even if the record was just saved', () => {
   const now = Date.parse('2026-12-23T00:00:00Z')
@@ -77,4 +77,67 @@ test('a fresh record cannot substitute for an absent GPS timestamp', () => {
   const run = { Reliability: 'LocationWithoutTrack', ModificationDateTime: new Date().toISOString() }
   assert.equal(liveInfo(run).label, 'GPS estimate · age unknown')
   assert.equal(liveInfo(run).live, false)
+})
+
+test('history links select stops by index alone, including repeated stops', () => {
+  const points = ['x', 'y', 'x'].map(stopRef => ({ stopRef }))
+  assert.equal(pointIndex(points, undefined, '1'), 1)
+  assert.equal(pointIndex(points, undefined, '2', 2), 2)
+  assert.equal(pointIndex(points, undefined, '0', 2), -1)
+  assert.equal(pointIndex(points, undefined, '3'), -1)
+  assert.equal(pointIndex(points, undefined, undefined), -1)
+})
+
+test('undo only matches the monitored interval on a dated journey', () => {
+  const leg = { journeyRef: 'loop', serviceDate: '2026-12-24', board: 0, alight: 3 }
+  const next = { ...leg, journeyRef: 'next' }
+  assert.equal(matchesMonitoredTrip([leg], [leg], true), true)
+  assert.equal(matchesMonitoredTrip([leg], [{ ...leg, board: 2 }], true), false)
+  assert.equal(matchesMonitoredTrip([leg], [{ ...leg, alight: 1 }], true), false)
+  assert.equal(matchesMonitoredTrip([leg, next], [leg], true), true)
+  assert.equal(matchesMonitoredTrip([leg, next], [{ ...leg, board: 2 }], true), false)
+  assert.equal(matchesMonitoredTrip([leg, next], [leg], false), false)
+})
+
+test('history refuses shifted indexes and validates permissions at both ends', () => {
+  const points = [{ stopRef: 'a', activity: ['Pickup'] }, { stopRef: 'b', activity: ['Setdown'] }, { stopRef: 'c', activity: ['Pickup'] }, { stopRef: 'd' }]
+  const query = { schedule: 'original', board: '0', alight: '1' }
+  assert.equal(selectedStops(points, query, null, null, 'changed'), null)
+  assert.deepEqual(selectedStops(points, query, null, null, 'original'), { board: 0, alight: 1 })
+  assert.equal(selectedStops(points, {}, 1, 3), null)
+  assert.equal(selectedStops(points, {}, 0, 2), null)
+  assert.deepEqual(selectedStops(points, {}), { board: 0, alight: 3 })
+  const leg = { origin: 'a', destination: 'b', board: 0, alight: 1 }
+  assert.equal(matchesMonitoredTrip([leg], [{ ...leg, destination: 'x' }], true), false)
+  assert.equal(matchesMonitoredTrip([leg], [{ ...leg, amendedPath: true }], true), false)
+})
+
+test('recovery starts before a cancelled feeder and keeps the final destination', () => {
+  const legs = [{ origin: 'A', destination: 'B', journeyRef: 'bus', cancelled: true }, { origin: 'B', destination: 'C', journeyRef: 'rail' }]
+  const { query } = alternativeRoute(legs, 1, { timeMode: 'arrive', datetime: '2001-01-01T01:00:00Z' })
+  assert.equal(query.origin, 'A')
+  assert.equal(query.destination, 'C')
+  assert.equal(query.exclude, 'bus')
+  assert.equal(alternativeRoute(legs, 1, null).query.origin, 'A')
+  assert.equal(query.timeMode, 'depart')
+})
+
+test('only completed trips count and forecasts do not contribute to delay', () => {
+  const leg = { scheduledArrival: '2026-12-01T10:00:00Z', distanceMetres: 2000, arrival: { evidence: 'provider_actual', at: '2026-12-01T10:03:00Z' } }
+  const stats = travelTotals([{ legs: [leg] }, { completed: true, legs: [leg, { ...leg, arrival: { ...leg.arrival, evidence: 'forecast' } }] }])
+  assert.equal(stats.trips, 1)
+  assert.equal(stats.distance, '4.0')
+  assert.equal(stats.delay, 3)
+  assert.equal(stats.samples, 1)
+})
+
+test('unknown access stays distinct from reported barriers', () => {
+  const Journey = { Accessibility: { WheelchairAccess: 'yes' } }
+  const stop = { Accessibility: { WheelchairAccess: 'yes', StepFreeAccess: 'yes' } }
+  const plan = { RouteItems: [{ Journey, OriginStop: stop, DestinationStop: stop }] }
+  assert.equal(accessSummary(plan), 'Wheelchair and step-free access reported')
+  delete stop.Accessibility.StepFreeAccess
+  assert.equal(accessSummary(plan), 'Access information incomplete')
+  Journey.Accessibility.WheelchairAccess = 'no'
+  assert.equal(accessSummary(plan), 'Access barrier reported')
 })

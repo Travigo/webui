@@ -144,6 +144,12 @@ export const routes = [
     component: () => import('./views/Account/Settings.vue')
   },
   {
+    name: 'account/history',
+    path: '/account/history',
+    meta: { title: 'Journey history' },
+    component: () => import('./views/Account/History.vue')
+  },
+  {
     name: 'account/notifications',
     path: '/account/notifications',
     meta: {

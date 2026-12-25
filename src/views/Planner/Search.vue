@@ -93,6 +93,12 @@
           <p v-if="searchTruncated" class="rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">
             {{ incompleteSearchCopy.partial }}
           </p>
+          <details class="my-2 text-sm">
+            <summary class="cursor-pointer font-semibold">Accessibility and reliability</summary>
+            <label class="flex min-h-11 items-center gap-2"><input type="checkbox" v-model="hideBarriers">Hide options with reported wheelchair or step-free barriers</label>
+            <p class="text-xs text-(--ui-muted)">Access reports cover stops and vehicles. Transfers may still have barriers. Reliability uses confirmed or observed calls over the past seven days. A change counts if the observed times allowed the planned transfer.</p>
+          </details>
+          <p v-if="!sortedJourneyPlans.length" role="status">All returned journeys have reported barriers. Adjust the accessibility filter to see them.</p>
           <template v-for="(journeyPlan, index) in sortedJourneyPlans" :key="journeyPlanKey(journeyPlan, index)">
             <h3 v-if="departureDayChange(index)" class="px-1 pt-1 text-xs font-semibold text-(--ui-muted)">
               {{ formatDay(journeyPlan.StartTime) }}
@@ -138,6 +144,11 @@
                     {{ statusLabel(journeyPlan) }}
                   </span>
                 </div>
+                <p class="mt-1.5 text-xs text-(--ui-muted)">{{ accessSummary(journeyPlan) }}</p>
+                <p v-if="journeyPlan.Performance" class="mt-1 flex flex-wrap gap-x-3 text-xs text-(--ui-muted)">
+                  <span v-if="journeyPlan.Performance.Arrivals">{{ journeyPlan.Performance.OnTime }}/{{ journeyPlan.Performance.Arrivals }} arrivals under 5 min late</span>
+                  <span v-if="journeyPlan.Performance.Changes">{{ journeyPlan.Performance.FeasibleChanges }}/{{ journeyPlan.Performance.Changes }} changes possible</span>
+                </p>
                 <p v-if="changeStops(journeyPlan)" class="mt-1.5 wrap-anywhere text-xs leading-5 text-(--ui-muted)">Change at {{ changeStops(journeyPlan) }}</p>
               </div>
               <span class="material-symbols-outlined shrink-0 text-[19px] text-(--ui-muted) transition group-hover:translate-x-0.5 group-hover:text-brand-blue" aria-hidden="true">chevron_right</span>
@@ -257,7 +268,7 @@
 
 <script>
 import TripActions from '@/components/TripActions.vue'
-import { monitorLegs, adjacentSearch, liveInfo } from '@/trip.mjs'
+import { monitorLegs, adjacentSearch, liveInfo, accessSummary } from '@/trip.mjs'
 import { isPartialFare, fareTotal, ticketOptions, ticketCoverage, ticketKey } from '@/plannerFare.mjs'
 import { DateTime } from 'luxon'
 import axios from 'axios'
@@ -278,6 +289,7 @@ export default {
   data () {
     return {
       auth0: useAuth0(),
+      hideBarriers: false,
       fareProfile: { age: null, discount_cards: [] },
       fareProfileLoaded: false,
       fareProfileController: null,
@@ -340,7 +352,7 @@ export default {
     },
     arriving() { return this.$route.query.timeMode === 'arrive' },
     sortedJourneyPlans() {
-      const plans = [...this.journeyPlans]
+      const plans = this.journeyPlans.filter(plan => !this.hideBarriers || accessSummary(plan) !== 'Access barrier reported')
       if (this.sortMode === 'arrival') return plans.sort((a, b) => this.timestamp(a.ArrivalTime) - this.timestamp(b.ArrivalTime))
       if (this.sortMode === 'changes') return plans.sort((a, b) => this.transferCount(a) - this.transferCount(b) || this.timestamp(a.ArrivalTime) - this.timestamp(b.ArrivalTime))
       if (this.arriving) return plans.sort((a, b) => this.timestamp(b.StartTime) - this.timestamp(a.StartTime))
@@ -451,6 +463,7 @@ export default {
   },
   methods: {
     monitorLegs,
+    accessSummary,
     page(earlier) {
       this.$router.push({ name: 'journeyplanner/search', query: adjacentSearch(this.$route.query, this.journeyPlans, earlier) })
     },
@@ -712,6 +725,7 @@ export default {
         max_changes: Number(this.queryValue(this.$route.query.maxChanges) || 3),
         max_transfer_distance_metres: Number(this.queryValue(this.$route.query.maxWalking) || 1000),
         include_fares: true,
+        include_performance: true,
         view: 'web'
       }
       const datetime = this.queryValue(this.$route.query.datetime)

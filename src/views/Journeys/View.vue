@@ -95,6 +95,10 @@
         </template>
         <template v-else>{{ journeyHeaderTitle }}</template>
       </h1>
+      <p v-if="!monitorLeg && ($route.query.schedule || $route.query.board != null)" role="status" class="text-sm text-(--ui-muted)">
+        The selected stops no longer match this timetable. Showing the full route.
+        <router-link class="underline" :to="{ path: $route.path, query: { date: $route.query.date } }">Choose new stops</router-link>
+      </p>
       <div v-if="monitorLeg">
         <p v-if="!editingStops && (monitorLeg.board || monitorLeg.alight !== journeyPoints.length - 1)" class="mb-1 text-xs text-(--ui-muted) wrap-anywhere">
           {{ monitorLeg.originName }} → {{ monitorLeg.destinationName }}
@@ -115,12 +119,12 @@
         <div v-show="editingStops" id="journey-stop-selectors" class="mt-2 grid gap-2 text-sm text-(--ui-muted) sm:grid-cols-2">
           <label class="min-w-0">From
             <select :value="monitorLeg.board" @change="tripBoard = Number($event.target.value)" class="block min-h-11 w-full rounded-lg bg-(--ui-subtle) px-2">
-              <option v-for="(point, i) in journeyPoints.slice(0, monitorLeg.alight)" :key="i" :value="i">{{ point.stop.PrimaryName }}</option>
+              <option v-for="(point, i) in journeyPoints.slice(0, monitorLeg.alight)" :key="i" :value="i" :disabled="!allowsCall(point, 'Pickup')">{{ point.stop.PrimaryName }}</option>
             </select>
           </label>
           <label class="min-w-0">To
             <select :value="monitorLeg.alight" @change="tripAlight = Number($event.target.value)" class="block min-h-11 w-full rounded-lg bg-(--ui-subtle) px-2">
-              <option v-for="(point, i) in journeyPoints" :key="i" :value="i" :disabled="i <= monitorLeg.board">{{ point.stop.PrimaryName }}</option>
+              <option v-for="(point, i) in journeyPoints" :key="i" :value="i" :disabled="i <= monitorLeg.board || !allowsCall(point, 'Setdown')">{{ point.stop.PrimaryName }}</option>
             </select>
           </label>
         </div>
@@ -550,7 +554,7 @@
 
 <script>
 import TripActions from '@/components/TripActions.vue'
-import { liveInfo, pointIndex } from '@/trip.mjs'
+import { liveInfo, selectedStops, allowsCall } from '@/trip.mjs'
 import { journeyTab, journeyTabQuery } from '@/detailTabs.mjs'
 import { linkedJourneys } from './linkedJourneys.mjs'
 import { liveProgress } from './liveProgress.mjs'
@@ -672,10 +676,9 @@ export default {
       const points = this.journeyPoints
       if (!this.journeyServiceDate || points.length < 2) return null
       const query = this.$route.query
-      const from = this.tripBoard ?? pointIndex(points, query.from, query.board)
-      const board = from >= 0 && from < points.length - 1 ? from : 0
-      const to = this.tripAlight ?? pointIndex(points, query.to, query.alight, board + 1)
-      const alight = to > board && to < points.length ? to : points.length - 1
+      const selection = selectedStops(points, query, this.tripBoard, this.tripAlight, this.journey.ScheduleFingerprint)
+      if (!selection) return null
+      const { board, alight } = selection
       return {
         scheduledDeparture: this.journey.ScheduledDepartures?.[board],
         amendedPath: this.journey.AmendedPath,
@@ -989,6 +992,10 @@ export default {
     }
   },
   watch: {
+    '$route.fullPath'() {
+      this.tripBoard = this.tripAlight = null
+      this.editingStops = false
+    },
     journeyResourceKey() {
       if (this.$route.name !== 'journeys/view') return
       this.journey = null
@@ -1005,6 +1012,7 @@ export default {
     }
   },
   methods: {
+    allowsCall,
     cacheAgeLabel,
     transportIcon(type) {
       return {
