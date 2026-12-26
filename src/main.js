@@ -12,6 +12,7 @@ import VueMapboxTs from "vue-mapbox-ts"
 import { createAuth0 } from '@auth0/auth0-vue'
 import { AUTH0_AUDIENCE, AUTH0_DOMAIN, getApiAccessTokenClaims, hasAuth0Permission } from './auth'
 import { installBrowserTransport } from './browserTransport'
+import { notificationRoute } from './notificationClick.mjs'
 
 const app = createApp(App)
 const auth0 = createAuth0({
@@ -82,6 +83,11 @@ router.beforeEach(async (to, from, next) => {
 //   localStorage.setItem('last_route', JSON.stringify(to))
 // })
 app.use(router)
+
+navigator.serviceWorker?.addEventListener('message', ({ data }) => {
+  const path = notificationRoute(data, window.location.origin)
+  if (path && path !== router.currentRoute.value.fullPath) router.push(path)
+})
 
 // app.use(VueGtag, {config: { id: "G-X0ZSSZCPYX" }})
 
