@@ -54,6 +54,12 @@
         </div>
       </div>
       <div class="border-t border-slate-100 px-4 py-3 dark:border-slate-800 sm:px-5">
+        <p v-if="attributionParts.length" class="mb-4 whitespace-pre-line break-words text-sm text-slate-700 dark:text-slate-200">
+          <template v-for="(part, index) in attributionParts" :key="index">
+            <a v-if="part.url" :href="part.url" class="underline">{{ part.text }}</a>
+            <template v-else>{{ part.text }}</template>
+          </template>
+        </p>
         <p class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Supports</p>
         <div class="mt-2 flex flex-wrap gap-2">
           <span
@@ -163,6 +169,19 @@ export default {
   computed: {
     providerName() {
       return this.datasource?.Provider?.Name || 'Datasource provider'
+    },
+    attributionParts() {
+      const text = this.datasource?.Provider?.AttributionText || ''
+      const parts = []
+      let offset = 0
+      // Only HTTPS links are interactive. Vue escapes all provider-supplied text.
+      for (const match of text.matchAll(/\[([^\]\n]+)\]\((https:\/\/[^\s)]+)\)/g)) {
+        if (match.index > offset) parts.push({ text: text.slice(offset, match.index) })
+        parts.push({ text: match[1], url: match[2] })
+        offset = match.index + match[0].length
+      }
+      if (offset < text.length) parts.push({ text: text.slice(offset) })
+      return parts
     },
     regionLabel() {
       return this.pretty.countryLabel(this.datasource?.Region)
