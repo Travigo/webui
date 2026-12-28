@@ -23,7 +23,7 @@
       :aria-controls="resultsListId"
       :aria-activedescendant="activeResultIndex >= 0 && searchResults.length ? resultId(activeResultIndex) : undefined"
       v-model="searchTerm"
-      v-on:input="searchStops"
+      @input="searchStops(true)"
       @keydown="handleSearchKeydown"
     >
     <button
@@ -58,7 +58,7 @@
           <div class="truncate">
             {{ stopName(selectedResult) || 'Selected stop' }}
           </div>
-          <div class="truncate text-xs font-light text-slate-500" v-if="stopDescription(selectedResult)">
+          <div class="truncate text-xs font-normal text-slate-600 dark:text-slate-300" v-if="stopDescription(selectedResult)">
             {{ stopDescription(selectedResult) }}
           </div>
         </div>
@@ -95,7 +95,7 @@
             <div class="truncate text-sm font-bold text-slate-950">
               {{ stopName(result) || 'Unnamed stop' }}
             </div>
-            <div class="truncate text-xs font-light text-slate-500" v-if="stopDescription(result)">
+            <div class="truncate text-xs font-normal text-slate-600 dark:text-slate-300" v-if="stopDescription(result)">
               {{ stopDescription(result) }}
             </div>
           </div>
@@ -110,7 +110,7 @@
   </div>
   <div v-else-if="searchError" class="mt-2 flex min-h-11 items-center justify-between gap-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-100" role="alert">
     <span class="font-semibold">Stops could not be loaded.</span>
-    <button type="button" class="shrink-0 rounded-lg bg-amber-100 px-3 py-2 font-bold text-amber-950 dark:bg-amber-400/20 dark:text-amber-100" @click="searchStops">Retry</button>
+    <button type="button" class="shrink-0 rounded-lg bg-amber-100 px-3 py-2 font-bold text-amber-950 dark:bg-amber-400/20 dark:text-amber-100" @click="searchStops()">Retry</button>
   </div>
   <div v-else-if="searchAttempted && searchTerm && searchResults.length === 0 && (selectedResult === undefined || editingSelection)" class="mt-2 rounded-xl bg-slate-50 px-3 py-3 text-sm font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
     No matching stops found. Try a broader name or change the filters.
@@ -197,6 +197,7 @@
 <script>
 import axios from "axios";
 import API from "@/API";
+import { rankStops, stopCountry } from '@/stopSearch.mjs'
 import Modal from '@/components/Modal.vue'
 import ServiceIcon from "@/components/ServiceIcon.vue";
 import StopIcon from "@/components/StopIcon.vue";
@@ -282,9 +283,10 @@ export default {
         this.results,
       ].find(result => Array.isArray(result))
 
-      return (resultSet || [])
+      const stops = (resultSet || [])
         .map(result => this.unwrapStop(result))
         .filter(Boolean)
+      return rankStops(stops, this.searchTerm, Intl.DateTimeFormat().resolvedOptions().timeZone)
     },
     selectedFilterCount() {
       return Object.values(this.selectedFilters).reduce((total, selectedOptions) => total + selectedOptions.length, 0)
@@ -296,7 +298,8 @@ export default {
       loadingResults: false,
       searchAttempted: false,
       searchError: false,
-      searchRequestToken: 0,
+      searchTimer: null,
+      searchController: null,
       selectedResultRequestToken: 0,
       results: {},
       selectedResult: undefined,
@@ -343,6 +346,9 @@ export default {
   },
   mounted: function() {
     this.loadSelectedResult(this.modelValue)
+  },
+  beforeUnmount() {
+    this.resetSearch()
   },
   methods: {
     loadSelectedResult(identifier) {
@@ -453,7 +459,8 @@ export default {
       this.searchTerm = this.stopName(this.selectedResult)
     },
     resetSearch() {
-      this.searchRequestToken += 1
+      clearTimeout(this.searchTimer)
+      this.searchController?.abort()
       this.results = {}
       this.activeResultIndex = -1
       this.searchAttempted = false
@@ -510,7 +517,7 @@ export default {
         this.cancelSelectionEdit()
       }
     },
-    searchStops() {
+    searchStops(debounce = false) {
       if (this.selectedResult !== undefined && this.searchTerm !== this.stopName(this.selectedResult)) {
         this.editingSelection = true
       }
@@ -521,40 +528,29 @@ export default {
 
       this.loadingResults = true
       this.searchAttempted = true
-      const requestToken = this.searchRequestToken
-
-      axios
-        .get(`${API.URL}/core/stops/search`, {
+      if (debounce) this.searchTimer = setTimeout(() => this.fetchStops(name), 250)
+      else this.fetchStops(name)
+    },
+    async fetchStops(name) {
+      this.searchController = new AbortController()
+      const { signal } = this.searchController
+      try {
+        const response = await axios.get(`${API.URL}/core/stops/search`, {
+          signal,
           params: {
             name,
             transporttype: this.selectedFilters.transportType.join(','),
             view: 'web'
           }
         })
-        .then(response => {
-            if (requestToken !== this.searchRequestToken) {
-              return
-            }
-
-            this.results = response.data
-            this.searchError = false
-            this.activeResultIndex = this.searchResults.length > 0 ? 0 : -1
-          })
-          .catch(error => {
-            if (requestToken !== this.searchRequestToken) {
-              return
-            }
-
-            console.log(error)
-            this.results = {}
-            this.activeResultIndex = -1
-            this.searchError = true
-          })
-          .finally(() => {
-            if (requestToken === this.searchRequestToken) {
-              this.loadingResults = false
-            }
-          })
+        if (signal.aborted) return
+        this.results = response.data
+        this.activeResultIndex = this.searchResults.length ? 0 : -1
+      } catch {
+        if (!signal.aborted) this.searchError = true
+      } finally {
+        if (!signal.aborted) this.loadingResults = false
+      }
     },
     unwrapStop(result) {
       if (Array.isArray(result)) {
@@ -601,14 +597,22 @@ export default {
     stopDescription(stop) {
       const normalizedStop = this.unwrapStop(stop) || {}
 
-      return normalizedStop.Descriptor ||
+      const description = normalizedStop.Descriptor ||
         normalizedStop.Description ||
         normalizedStop.LocalityName ||
-        normalizedStop.Locality ||
+        (typeof normalizedStop.Locality === 'string' && normalizedStop.Locality) ||
         normalizedStop.Indicator ||
         normalizedStop.OtherNames?.Descriptor ||
-        normalizedStop.OtherNames?.Description ||
-        ''
+        normalizedStop.OtherNames?.Description
+
+      const locality = normalizedStop.LocalityName || normalizedStop.Locality?.Name
+      const country = stopCountry(normalizedStop)
+      const details = [locality, description].filter(value => typeof value === 'string' && value !== this.stopName(stop))
+      if (!details.length && normalizedStop.Services?.length === 1) {
+        const route = normalizedStop.Services[0].ServiceName
+        if (route) details.push(/^\d+$/.test(route) ? 'Route ' + route : route)
+      }
+      return [...new Set([country, ...details].filter(Boolean))].join(' · ')
     },
     stopIdentifier(stop) {
       const normalizedStop = this.unwrapStop(stop) || {}

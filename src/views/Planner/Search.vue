@@ -61,7 +61,7 @@
 
         <div v-else-if="error !== undefined" class="p-4 sm:p-5">
           <div class="rounded-xl bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">
-            <p class="font-black">Journeys unavailable</p>
+            <p class="font-black">{{ error?.response?.status >= 500 ? 'Planner temporarily unavailable' : 'Journeys unavailable' }}</p>
             <p class="mt-1">{{ errorMessage }}</p>
             <div class="mt-3 flex flex-wrap gap-2">
               <button type="button" class="min-h-11 rounded-xl bg-amber-100 px-3 font-bold text-amber-950 dark:bg-amber-400/20 dark:text-amber-100" @click="getJourneyPlan">Try this search again</button>
@@ -414,7 +414,9 @@ export default {
       if (typeof this.error === 'string') return this.error
       if (this.error?.response?.status === 404) return 'The planner could not find one of these stops.'
       if (this.error?.code === 'ECONNABORTED') return 'The search timed out. Your route is still here, so you can try it again.'
-      return this.error?.message || 'Journey results could not be loaded.'
+      if (this.error?.response?.status >= 500) return 'Try again in a moment.'
+      if (this.error?.code === 'ERR_NETWORK') return 'Check your connection and try again.'
+      return 'We couldn’t load your journeys. Try again or edit your search.'
     },
     resultsStatus() {
       if (this.loadingResults) return 'Searching live and scheduled services…'
