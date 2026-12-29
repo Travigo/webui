@@ -95,6 +95,12 @@
         </template>
         <template v-else>{{ journeyHeaderTitle }}</template>
       </h1>
+      <p
+        v-if="journey.RealtimeJourney?.ActivelyTracked && journey.RealtimeJourney.VehicleLocationDescription && !progress?.atStop && !realtimeTooOld && !journey.RealtimeJourney.Cancelled"
+        class="mb-2 text-xs font-medium text-(--ui-muted) wrap-anywhere"
+      >
+        {{ journey.RealtimeJourney.VehicleLocationDescription }}
+      </p>
       <p v-if="!monitorLeg && ($route.query.schedule || $route.query.board != null)" role="status" class="text-sm text-(--ui-muted)">
         The selected stops no longer match this timetable. Showing the full route.
         <router-link class="underline" :to="{ path: $route.path, query: { date: $route.query.date } }">Choose new stops</router-link>
@@ -106,14 +112,13 @@
         <TripActions :legs="[monitorLeg]" single>
           <button
             type="button"
-            class="inline-flex min-h-11 items-center gap-1 px-1 text-brand-blue dark:text-brand-blue-light"
+            class="inline-flex min-h-11 flex-col items-center justify-center gap-1.5 rounded-lg hover:bg-(--ui-subtle) sm:flex-row"
             :aria-expanded="editingStops"
             aria-controls="journey-stop-selectors"
             @click="editingStops = !editingStops"
           >
-            <span v-if="editingStops">Done</span>
-            <span v-else class="max-[360px]:capitalize"><span class="max-[360px]:sr-only">Change </span>stops</span>
-            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">{{ editingStops ? 'expand_less' : 'expand_more' }}</span>
+            <span class="material-symbols-outlined text-[18px]!" aria-hidden="true">{{ editingStops ? 'check' : 'edit_location_alt' }}</span>
+            {{ editingStops ? 'Done' : 'Change stops' }}
           </button>
         </TripActions>
         <div v-show="editingStops" id="journey-stop-selectors" class="mt-2 grid gap-2 text-sm text-(--ui-muted) sm:grid-cols-2">
@@ -129,13 +134,6 @@
           </label>
         </div>
       </div>
-
-      <p
-        v-if="journey.RealtimeJourney?.ActivelyTracked && journey.RealtimeJourney.VehicleLocationDescription && !progress?.atStop && !realtimeTooOld && !journey.RealtimeJourney.Cancelled"
-        class="mb-2 text-xs font-medium text-(--ui-muted) wrap-anywhere"
-      >
-        {{ journey.RealtimeJourney.VehicleLocationDescription }}
-      </p>
     </header>
 
     <ServiceAlertList
