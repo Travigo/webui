@@ -20,10 +20,10 @@ function clock(value) {
 
 function timebandLabel(band) {
   if (!band?.StartTime || !band.EndTime) return ''
-  const end = clock(band.EndTime)
-  const offset = band.DayOffset
-  const suffix = offset === 1 ? ' next day' : offset > 1 ? ` (+${offset} days)` : ''
-  return `${clock(band.StartTime)} to ${end}${suffix}`
+  const hours = `${clock(band.StartTime)} to ${clock(band.EndTime)}`
+  if (band.DayOffset === 1) return `${hours} next day`
+  if (band.DayOffset > 1) return `${hours} (+${band.DayOffset} days)`
+  return hours
 }
 
 export function assistanceHours(groups) {
