@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { selectedStops, accessSummary, travelTotals, matchesMonitoredTrip, adjacentSearch, alternativeRoute, liveInfo, monitorLegs, pointIndex } from './trip.mjs'
+import { visibleJourneys, returnDeparture, adjacentReturn, selectedStops, accessSummary, travelTotals, matchesMonitoredTrip, adjacentSearch, alternativeRoute, liveInfo, monitorLegs, pointIndex } from './trip.mjs'
 
 test('GPS age comes from the observation even if the record was just saved', () => {
   const now = Date.parse('2026-12-23T00:00:00Z')
@@ -140,4 +140,22 @@ test('unknown access stays distinct from reported barriers', () => {
   assert.equal(accessSummary(plan), 'Access information incomplete')
   Journey.Accessibility.WheelchairAccess = 'no'
   assert.equal(accessSummary(plan), 'Access barrier reported')
+})
+
+test('later outward selections search from arrival without skipping an hour', () => {
+  const query = { returnDatetime: '2026-01-01T11:00:00Z', returnMode: 'depart' }
+  const outward = { ArrivalTime: '2026-01-01T11:27:00Z', actualArrival: '2026-01-01T11:28:00Z' }
+  assert.equal(returnDeparture(query, outward), outward.actualArrival)
+  assert.equal(adjacentReturn(query, outward, [], false).datetime, outward.actualArrival)
+  assert.equal(returnDeparture({ ...query, returnMode: 'arrive' }, outward), query.returnDatetime)
+  assert.equal(returnDeparture(query, { ArrivalTime: '2026-01-01T10:59:00Z' }), query.returnDatetime)
+})
+
+test('hidden return fares are excluded from the visible price range', () => {
+  const plans = ['no', 'yes'].map((WheelchairAccess, i) => ({
+    RouteItems: [{ Journey: { Accessibility: { WheelchairAccess } } }],
+    Fare: i ? 15 : 8
+  }))
+  assert.deepEqual(visibleJourneys(plans, true).map(p => p.Fare), [15])
+  assert.deepEqual(visibleJourneys(plans, false).map(p => p.Fare), [8, 15])
 })

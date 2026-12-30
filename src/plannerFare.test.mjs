@@ -41,3 +41,23 @@ test('through and separate tickets retain boundaries and distinguish offers', ()
   assert.equal(ticketCoverage({ tickets: [first, second], split: true }), 'Separate tickets · leg 1 · leg 2')
   assert.notEqual(ticketKey({ tickets: [first] }, 0), ticketKey({ tickets: [second] }, 0))
 })
+
+import { roundTripSaving } from './plannerFare.mjs'
+
+test('return coverage and savings keep singles for both bus rides', () => {
+  const tickets = [
+    { from_leg: 1, to_leg: 1 },
+    { from_leg: 2, to_leg: 2, return_from_leg: 1, return_to_leg: 1, product_type: 'return' },
+    { return_from_leg: 2, return_to_leg: 2 }
+  ]
+  assert.equal(ticketCoverage({ tickets }, { out: ['Bus 1', 'Thameslink'], back: ['Thameslink', 'Bus 1'] }), '2 × Single · Bus 1  •  Return ticket · Thameslink')
+  const price = { amount_minor: 6100, currency: 'GBP', exponent: 2 }
+  const fare = { certainty: 'computed', price, alternatives: [
+    { eligibility: 'eligible', tickets, price },
+    { eligibility: 'eligible', price: { ...price, amount_minor: 6980 } }
+  ] }
+  assert.deepEqual(roundTripSaving(fare), { price: { ...price, amount_minor: 880 }, comparedWith: 'one-way tickets' })
+  assert.equal(roundTripSaving({ ...fare, certainty: 'partial' }), null)
+  fare.alternatives[1].price.currency = 'EUR'
+  assert.equal(roundTripSaving(fare), null)
+})

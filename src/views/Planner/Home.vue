@@ -133,6 +133,19 @@
                   >
                 </div>
               </Transition>
+              <button type="button" class="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-bold text-brand-blue dark:text-brand-blue-light" :aria-expanded="returning" @click="toggleReturn">
+                <span class="material-symbols-outlined text-[19px]" aria-hidden="true">{{ returning ? 'remove_circle' : 'add_circle' }}</span>
+                {{ returning ? 'Remove return' : 'Add return' }}
+              </button>
+              <div v-if="returning" class="space-y-2">
+                <label for="planner-return-time" class="block text-xs font-bold uppercase tracking-wide text-(--ui-muted)">Return · {{ returnZone }}</label>
+                <div class="grid grid-cols-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+                  <button v-for="mode in ['depart', 'arrive']" :key="mode" type="button" class="min-h-11 rounded-xl text-sm font-bold" :class="returnMode === mode ? 'bg-white text-brand-blue shadow-sm dark:bg-slate-950 dark:text-brand-blue-light' : 'text-(--ui-muted)'" :aria-pressed="returnMode === mode" @click="returnMode = mode">
+                    {{ mode === 'depart' ? 'Depart at' : 'Arrive by' }}
+                  </button>
+                </div>
+                <input id="planner-return-time" v-model="returnTime" required type="datetime-local" class="h-12 w-full min-w-0 rounded-xl border border-(--ui-border) bg-(--ui-panel) px-3 text-sm font-bold text-(--ui-text)">
+              </div>
             </div>
 
             <details class="ui-disclosure group self-start rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-950">
@@ -211,6 +224,9 @@ export default {
       destinationMeta: {},
       timeMode: 'now',
       departureDateTime: '',
+      returning: false,
+      returnTime: '',
+      returnMode: 'depart',
       maxChanges: 3,
       maxWalking: 1000,
       formError: '',
@@ -222,6 +238,9 @@ export default {
     }
   },
   computed: {
+    returnZone() {
+      return (this.returnMode === 'arrive' ? this.originMeta.timezone : this.destinationMeta.timezone) || DateTime.local().zoneName
+    },
     timezoneForSearch() {
       return (this.timeMode === 'arrive' ? this.destinationMeta.timezone : this.originMeta.timezone) || DateTime.local().zoneName
     },
@@ -293,6 +312,9 @@ export default {
         this.originLocation = { latitude, longitude }
       }
 
+      this.returnMode = query.returnMode === 'arrive' ? 'arrive' : 'depart'
+      this.returning = Boolean(query.returnDatetime)
+      if (this.returning) this.returnTime = DateTime.fromISO(this.queryValue(query.returnDatetime)).setZone(this.returnZone).toFormat("yyyy-MM-dd'T'HH:mm")
       const requestedDateTime = this.queryValue(query.datetime)
       const timezone = this.timezoneForSearch
       const parsed = requestedDateTime ? DateTime.fromISO(requestedDateTime).setZone(timezone) : null
@@ -365,6 +387,14 @@ export default {
         // The planner still works when private browsing blocks local storage.
       }
     },
+    toggleReturn() {
+      this.returning = !this.returning
+      this.formError = ''
+      if (this.returning && !this.returnTime) {
+        const start = this.plannerDateTime()
+        this.returnTime = (start ? DateTime.fromISO(start) : DateTime.now()).setZone(this.returnZone).plus({ hours: 8 }).toFormat("yyyy-MM-dd'T'HH:mm")
+      }
+    },
     submit() {
       this.formError = ''
       if (!this.hasEndpoints) return
@@ -379,6 +409,11 @@ export default {
         return
       }
 
+      const back = this.returning ? DateTime.fromISO(this.returnTime, { zone: this.returnZone }) : null
+      if (back && (!back.isValid || back.toFormat("yyyy-MM-dd'T'HH:mm") !== this.returnTime || back <= (datetime ? DateTime.fromISO(datetime) : DateTime.now()))) {
+        this.formError = 'Choose a valid return time after your outward journey.'
+        return
+      }
       this.savePlanner()
       this.$router.push({
         name: 'journeyplanner/search',
@@ -392,6 +427,8 @@ export default {
           destinationTimezone: this.destinationMeta.timezone || undefined,
           timeMode: this.timeMode,
           datetime: datetime || undefined,
+          returnDatetime: back?.toISO(),
+          returnMode: back ? this.returnMode : undefined,
           maxChanges: this.maxChanges,
           maxWalking: this.maxWalking
         }

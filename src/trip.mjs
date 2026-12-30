@@ -157,3 +157,21 @@ export function accessSummary(plan) {
   if (!reports.length || reports.some(v => v !== 'yes')) return 'Access information incomplete'
   return 'Wheelchair and step-free access reported'
 }
+
+export function visibleJourneys(plans, hideBarriers) {
+  return plans.filter(plan => !hideBarriers || accessSummary(plan) !== 'Access barrier reported')
+}
+
+export function returnDeparture(query, outward) {
+  const arrival = outward?.actualArrival || outward?.ArrivalTime
+  return query.returnMode !== 'arrive' && Date.parse(arrival) > Date.parse(query.returnDatetime)
+    ? arrival : query.returnDatetime
+}
+
+export function adjacentReturn(query, outward, plans, earlier) {
+  const datetime = returnDeparture(query, outward)
+  if (!earlier && !plans.length && datetime !== query.returnDatetime) {
+    return { timeMode: 'depart', datetime }
+  }
+  return adjacentSearch({ datetime }, plans, earlier)
+}
