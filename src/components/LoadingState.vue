@@ -1,6 +1,7 @@
 <template>
   <div
-    class="animate-pulse"
+    role="status"
+    :aria-label="title"
     :class="containerClass"
   >
     <section
@@ -8,7 +9,7 @@
       class="ui-panel space-y-3 p-4"
     >
       <div class="flex items-start gap-3">
-        <span class="ui-icon">
+        <span class="ui-icon" aria-hidden="true">
           <span class="material-symbols-outlined animate-spin text-[23px]">progress_activity</span>
         </span>
         <div class="min-w-0 flex-1">
@@ -20,15 +21,9 @@
           </p>
         </div>
       </div>
-
-      <div class="flex flex-wrap gap-2">
-        <span class="h-8 w-20 rounded-xl bg-white/80 dark:bg-slate-900/80"></span>
-        <span class="h-8 w-24 rounded-xl bg-white/80 dark:bg-slate-900/80"></span>
-        <span class="h-8 w-16 rounded-xl bg-white/80 dark:bg-slate-900/80"></span>
-      </div>
     </section>
 
-    <section :class="bodyClass">
+    <section :class="bodyClass" aria-hidden="true" class="animate-pulse">
       <div
         v-if="showTabs"
         class="grid grid-cols-3 border-b border-slate-100 dark:border-slate-800"
@@ -106,7 +101,7 @@ export default {
         return ''
       }
 
-      return this.compact ? 'px-4 py-4 sm:px-5' : 'space-y-4 pb-16 pt-2 sm:pb-20'
+      return this.compact ? 'px-4 py-4 sm:px-5' : 'ui-page ui-page-stack'
     },
     bodyClass() {
       if (this.bare) {

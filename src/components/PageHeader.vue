@@ -1,19 +1,19 @@
 <template>
-  <section :class="headerClass">
-    <div class="flex items-start justify-between gap-3">
-      <div class="flex min-w-0 items-start gap-3">
-        <span v-if="icon" :class="iconClass">
+  <header :class="headerClass">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div class="flex min-w-0 items-start gap-3" :class="compact ? 'flex-1' : 'grow basis-48'">
+        <span v-if="icon" class="ui-icon" aria-hidden="true">
           <span class="material-symbols-outlined text-[23px] leading-none">{{ icon }}</span>
         </span>
 
-        <div class="min-w-0">
+        <div class="min-w-0 self-center wrap-anywhere">
           <slot name="meta"></slot>
 
           <p v-if="eyebrow" class="ui-eyebrow">
             {{ eyebrow }}
           </p>
 
-          <h1 :class="titleClass">
+          <h1 :class="[titleClass, { 'mt-1': eyebrow }]">
             <slot name="title">{{ title }}</slot>
           </h1>
 
@@ -23,15 +23,15 @@
         </div>
       </div>
 
-      <div v-if="$slots.actions" class="flex shrink-0 items-center gap-2">
+      <div v-if="$slots.actions" class="flex max-w-full flex-wrap items-center gap-2">
         <slot name="actions"></slot>
       </div>
     </div>
 
-    <div v-if="$slots.default" :class="contentClass">
+    <div v-if="$slots.default" class="empty:hidden" :class="contentClass">
       <slot></slot>
     </div>
-  </section>
+  </header>
 </template>
 
 <script>
@@ -78,14 +78,11 @@ export default {
     },
     titleClass() {
       return this.compact
-        ? 'mt-1 text-xl font-[800] leading-tight tracking-tight text-slate-950 dark:text-slate-100 sm:text-2xl'
-        : 'ui-page-title mt-1'
+        ? 'text-xl font-extrabold leading-tight tracking-tight text-(--ui-text) sm:text-2xl'
+        : 'ui-page-title'
     },
     contentClass() {
       return this.compact ? 'mt-2 space-y-2' : 'mt-3 space-y-3'
-    },
-    iconClass() {
-      return 'ui-icon'
     }
   }
 }

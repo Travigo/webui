@@ -5,8 +5,8 @@
       <span class="block text-xs font-normal text-slate-600 dark:text-slate-300">{{ timezone }}</span>
     </div>
     <div class="ml-auto flex shrink-0 gap-1.5">
-      <button type="button" class="min-h-11 rounded-xl bg-slate-100 px-2.5 text-xs font-bold dark:bg-slate-800 sm:px-3 sm:text-sm" @click="openPicker"><span class="sm:hidden">Change</span><span class="hidden sm:inline">Change time</span></button>
-      <button v-if="selected || pending" type="button" class="min-h-11 rounded-xl bg-slate-100 px-2.5 text-xs font-bold dark:bg-slate-800 sm:px-3 sm:text-sm" @click="$emit('now')"><span class="sm:hidden">Now</span><span class="hidden sm:inline">Back to now</span></button>
+      <button type="button" class="min-h-11 rounded-xl bg-(--ui-subtle) px-2.5 text-xs font-bold transition-colors duration-(--motion-feedback) hover:bg-(--ui-border) sm:px-3 sm:text-sm" @click="openPicker"><span class="sm:hidden">Change</span><span class="hidden sm:inline">Change time</span></button>
+      <button v-if="selected || pending" type="button" class="min-h-11 rounded-xl bg-(--ui-subtle) px-2.5 text-xs font-bold transition-colors duration-(--motion-feedback) hover:bg-(--ui-border) sm:px-3 sm:text-sm" @click="$emit('now')"><span class="sm:hidden">Now</span><span class="hidden sm:inline">Back to now</span></button>
       <slot />
     </div>
     <Modal :open="open" title="Change time" @update:open="open = $event">
@@ -20,7 +20,12 @@
         </fieldset>
         <p v-if="error" role="alert" class="text-sm text-red-700 dark:text-red-300">{{ error }}</p>
       </form>
-      <template #footer><div class="flex justify-end gap-2"><button type="button" class="min-h-11 rounded-xl px-4" @click="open = false">Cancel</button><button form="board-time-form" type="submit" class="min-h-11 rounded-xl bg-brand-blue px-4 font-bold text-white">Show journeys</button></div></template>
+      <template #footer>
+        <div class="flex flex-wrap justify-end gap-2">
+          <button type="button" class="ui-button-secondary" @click="open = false">Cancel</button>
+          <button form="board-time-form" type="submit" class="ui-button-primary">Show journeys</button>
+        </div>
+      </template>
     </Modal>
   </div>
 </template>

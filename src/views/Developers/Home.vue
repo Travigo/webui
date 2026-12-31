@@ -12,7 +12,7 @@
           to="/developers/docs"
           class="ui-button-secondary"
         >
-          <span class="material-symbols-outlined text-[19px]">description</span>
+          <span class="material-symbols-outlined text-[19px]" aria-hidden="true">description</span>
           API reference
         </router-link>
       </template>
@@ -23,17 +23,8 @@
       Checking your sign-in
     </div>
 
-    <section v-else-if="!authenticated" class="ui-panel p-5 sm:p-7">
-      <span class="ui-icon"><span class="material-symbols-outlined">lock</span></span>
-      <h2 class="mt-4 ui-section-title">Sign in to manage your developer account</h2>
-      <p class="mt-1 max-w-2xl text-sm text-slate-600 dark:text-slate-300">
-        Your Travigo sign-in protects app settings and usage. API keys are created separately and can be revoked here at any time.
-      </p>
-      <button type="button" class="ui-button-primary mt-4" @click="signIn">
-        <span class="material-symbols-outlined text-[20px]">login</span>
-        Sign in
-      </button>
-    </section>
+    <SignInPrompt v-else-if="!authenticated" title="Sign in to manage your developer account"
+      message="Create and revoke API keys, manage apps and check your API usage." target="/developers?create=1" />
 
     <div v-else-if="loading && !account" class="ui-panel flex items-center gap-3 p-5 text-sm font-semibold text-slate-600 dark:text-slate-300" role="status">
       <span class="material-symbols-outlined animate-spin">progress_activity</span>
@@ -68,41 +59,21 @@
         {{ notice }}
       </div>
 
-      <section class="ui-panel grid gap-4 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-5">
-        <div>
-          <div class="flex flex-wrap items-center gap-2">
-            <h2 class="ui-section-title">{{ account.tier }} plan</h2>
-            <span class="ui-status bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200">Evaluation API</span>
-          </div>
-          <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
-            {{ account.policy?.total_units_per_minute || 0 }} total quota units per minute, shared across your apps and keys.
-          </p>
-          <p class="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
-            Usage is operational reporting and may arrive a little later. It is not a billing record.
-          </p>
+      <section class="ui-panel p-4 sm:p-5">
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="ui-section-title">{{ account.tier }} plan</h2>
+          <span class="ui-status bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200">Evaluation API</span>
         </div>
-        <router-link to="/developers/docs" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">
-          <span class="material-symbols-outlined text-[19px]">description</span>
-          API reference & quickstart
-        </router-link>
+        <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
+          {{ account.policy?.total_units_per_minute || 0 }} total quota units per minute, shared across your apps and keys.
+        </p>
+        <p class="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+          Usage is operational reporting and may arrive a little later. It is not a billing record.
+        </p>
       </section>
 
-      <nav class="ui-tab-bar flex" aria-label="Developer dashboard sections">
-        <button
-          v-for="tab in tabs"
-          :key="tab.id"
-          type="button"
-          class="min-h-11 flex-1 rounded-xl px-3 text-sm font-bold transition"
-          :class="activeTab === tab.id ? 'ui-tab-bar__selected text-slate-950 dark:text-slate-100' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100'"
-          :aria-current="activeTab === tab.id ? 'page' : undefined"
-          @click="selectTab(tab.id)"
-        >
-          <span class="inline-flex items-center gap-2">
-            <span class="material-symbols-outlined text-[19px]">{{ tab.icon }}</span>
-            {{ tab.label }}
-          </span>
-        </button>
-      </nav>
+      <TabBar :tabs="tabs" :model-value="activeTab" :persist="false" role="group"
+        aria-label="Developer dashboard sections" @update:model-value="selectTab" />
 
       <template v-if="activeTab === 'apps'">
         <section class="ui-panel p-4 sm:p-5">
@@ -419,6 +390,8 @@ curl --fail-with-body -H "Authorization: Bearer $TRAVIGO_API_KEY" "https://api.t
 import axios from 'axios'
 import { useAuth0 } from '@auth0/auth0-vue'
 import API from '@/API'
+import SignInPrompt from '@/components/SignInPrompt.vue'
+import TabBar from '@/components/TabBar.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { getApiAccessToken } from '@/auth'
 
@@ -457,7 +430,7 @@ function rotatedKeyLabel(label) {
 
 export default {
   name: 'DevelopersHome',
-  components: { PageHeader },
+  components: { PageHeader, SignInPrompt, TabBar },
   data() {
     return {
       auth0: useAuth0(),
@@ -501,8 +474,8 @@ export default {
       usageKeyId: '',
       usageOperationId: '',
       tabs: [
-        { id: 'apps', label: 'Apps & keys', icon: 'key' },
-        { id: 'usage', label: 'Usage', icon: 'monitoring' }
+        { id: 'apps', name: 'Apps & keys', icon: 'key' },
+        { id: 'usage', name: 'Usage', icon: 'monitoring' }
       ],
       scopeOptions: SCOPE_OPTIONS,
       operationOptions: OPERATION_OPTIONS
@@ -668,9 +641,6 @@ export default {
       } finally {
         this.busy = false
       }
-    },
-    async signIn() {
-      await this.auth0.loginWithRedirect({ appState: { target: '/developers?create=1' } })
     },
     selectTab(tab) {
       this.activeTab = tab

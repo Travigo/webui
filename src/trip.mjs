@@ -117,12 +117,12 @@ export function allowsCall(point, activity) {
   return !!point && (!point.activity?.length || point.activity.includes(activity))
 }
 
-export function selectedStops(points, query, board, alight, fingerprint) {
+export function selectedStops(points, query, fingerprint) {
   if (query.schedule && query.schedule !== fingerprint) return null
-  let from = board ?? pointIndex(points, query.from, query.board)
+  let from = pointIndex(points, query.from, query.board)
   if (from < 0 && !query.from && query.board == null) from = points.findIndex(p => allowsCall(p, 'Pickup'))
   if (from < 0 || !allowsCall(points[from], 'Pickup')) return null
-  let to = alight ?? pointIndex(points, query.to, query.alight, from + 1)
+  let to = pointIndex(points, query.to, query.alight, from + 1)
   if (to < 0 && !query.to && query.alight == null) to = points.findLastIndex(p => allowsCall(p, 'Setdown'))
   if (to <= from || !allowsCall(points[to], 'Setdown')) return null
   return { board: from, alight: to }

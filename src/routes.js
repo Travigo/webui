@@ -42,7 +42,7 @@ export const routes = [
     name: 'datasources/home',
     path: '/datasources',
     meta: { 
-      title: 'Datasources'
+      title: 'Data sources'
     },
     component: () => import('./views/Datasources/Home.vue')
   },
@@ -91,7 +91,7 @@ export const routes = [
     name: 'operators/view_group',
     path: '/operators/group/:id',
     meta: { 
-      title: 'Operator Group' // should be the actual stop name
+      title: 'Operator group' // should be the actual stop name
     },
     component: () => import('./views/Operators/View_Group.vue')
   },
@@ -114,17 +114,13 @@ export const routes = [
   {
     name: 'journeyplanner/home',
     path: '/planner',
-    meta: { 
-      title: 'Planner'
-    },
+    meta: { title: 'Planner', providesMain: true },
     component: () => import('./views/Planner/Home.vue')
   },
   {
     name: 'journeyplanner/search',
     path: '/planner/search',
-    meta: { 
-      title: 'Planner'
-    },
+    meta: { title: 'Journey options', providesMain: true },
     component: () => import('./views/Planner/Search.vue')
   },
   {
@@ -201,7 +197,7 @@ export const routes = [
     name: 'datasources/provider',
     path: '/datasources/provider/:id',
     meta: { 
-      title: 'Datasource'
+      title: 'Data source'
     },
     component: () => import('./views/Datasources/Provider.vue')
   },
@@ -215,7 +211,7 @@ export const routes = [
     name: 'developer-api-reference',
     path: '/developers/docs',
     alias: '/developers/reference',
-    meta: { title: 'Developer API reference' },
+    meta: { title: 'Developer API reference', providesMain: true },
     component: () => import('./views/Developers/ApiReference.vue')
   },
   { path: '/:path(.*)', component: NotFound },

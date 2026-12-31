@@ -15,7 +15,7 @@
           :aria-labelledby="titleId"
           :aria-describedby="subtitle ? subtitleId : undefined"
           tabindex="-1"
-          @keydown.esc.prevent="close"
+          @keydown.esc.stop.prevent="close"
           @keydown.tab="trapFocus"
         >
           <div
@@ -23,15 +23,15 @@
             class="flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 p-4 dark:border-slate-800 sm:p-5"
           >
             <div class="flex min-w-0 items-start gap-3">
-              <span v-if="icon" class="ui-icon">
+              <span v-if="icon" class="ui-icon" aria-hidden="true">
                 <span class="material-symbols-outlined text-[24px] leading-none">{{ icon }}</span>
               </span>
               <div class="min-w-0">
                 <slot name="header">
-                  <h2 :id="titleId" class="truncate text-lg font-bold text-slate-950 dark:text-slate-100 sm:text-xl">
+                  <h2 :id="titleId" class="wrap-anywhere text-lg font-bold leading-tight text-(--ui-text) sm:text-xl">
                     {{ title }}
                   </h2>
-                  <p v-if="subtitle" :id="subtitleId" class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                  <p v-if="subtitle" :id="subtitleId" class="mt-1 text-sm wrap-anywhere text-(--ui-muted)">
                     {{ subtitle }}
                   </p>
                 </slot>
@@ -46,11 +46,11 @@
               :aria-label="closeLabel"
               :disabled="closeDisabled"
             >
-              <span class="material-symbols-outlined text-xl">close</span>
+              <span class="material-symbols-outlined text-xl" aria-hidden="true">close</span>
             </button>
           </div>
 
-          <div class="min-h-0" :class="bodyClass">
+          <div class="min-h-0 overflow-y-auto overscroll-contain" :class="bodyClass">
             <slot></slot>
           </div>
 
@@ -110,7 +110,7 @@ export default {
     },
     bodyClass: {
       type: String,
-      default: 'max-h-[calc(88dvh-5rem)] overflow-y-auto p-4 sm:p-5'
+      default: 'p-4 sm:p-5'
     }
   },
   emits: ['update:open', 'close'],
@@ -211,9 +211,11 @@ export default {
       }
     }
   },
+  mounted() {
+    if (this.open) this.openDialog()
+  },
   beforeUnmount() {
-    document.removeEventListener('keydown', this.handleDocumentKeydown)
-    document.body.style.overflow = this.originalBodyOverflow
+    if (this.open) this.restorePageFocus()
   }
 }
 </script>

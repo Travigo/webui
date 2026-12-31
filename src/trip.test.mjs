@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { journeyTabQuery } from './detailTabs.mjs'
 import { visibleJourneys, returnDeparture, adjacentReturn, selectedStops, accessSummary, travelTotals, matchesMonitoredTrip, adjacentSearch, alternativeRoute, liveInfo, monitorLegs, pointIndex } from './trip.mjs'
 
 test('GPS age comes from the observation even if the record was just saved', () => {
@@ -102,14 +103,23 @@ test('undo only matches the monitored interval on a dated journey', () => {
 test('history refuses shifted indexes and validates permissions at both ends', () => {
   const points = [{ stopRef: 'a', activity: ['Pickup'] }, { stopRef: 'b', activity: ['Setdown'] }, { stopRef: 'c', activity: ['Pickup'] }, { stopRef: 'd' }]
   const query = { schedule: 'original', board: '0', alight: '1' }
-  assert.equal(selectedStops(points, query, null, null, 'changed'), null)
-  assert.deepEqual(selectedStops(points, query, null, null, 'original'), { board: 0, alight: 1 })
-  assert.equal(selectedStops(points, {}, 1, 3), null)
-  assert.equal(selectedStops(points, {}, 0, 2), null)
+  assert.equal(selectedStops(points, query, 'changed'), null)
+  assert.deepEqual(selectedStops(points, query, 'original'), { board: 0, alight: 1 })
+  assert.equal(selectedStops(points, { board: '1', alight: '3' }), null)
+  assert.equal(selectedStops(points, { board: '0', alight: '2' }), null)
   assert.deepEqual(selectedStops(points, {}), { board: 0, alight: 3 })
   const leg = { origin: 'a', destination: 'b', board: 0, alight: 1 }
   assert.equal(matchesMonitoredTrip([leg], [{ ...leg, destination: 'x' }], true), false)
   assert.equal(matchesMonitoredTrip([leg], [{ ...leg, amendedPath: true }], true), false)
+})
+
+test('the selected calls survive tab changes on a route that visits the same stop twice', () => {
+  const points = ['a', 'b', 'a', 'c'].map(stopRef => ({ stopRef }))
+  const query = { from: 'a', to: 'c', board: '2', alight: '3' }
+  for (const tab of ['details', 'map', 'timeline']) {
+    assert.deepEqual(selectedStops(points, journeyTabQuery(query, tab)), { board: 2, alight: 3 })
+  }
+  assert.equal(selectedStops(points, { ...query, to: 'b' }), null)
 })
 
 test('recovery starts before a cancelled feeder and keeps the final destination', () => {

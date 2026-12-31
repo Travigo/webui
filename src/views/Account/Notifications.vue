@@ -3,31 +3,21 @@
     <PageHeader
       eyebrow="Account"
       title="Notifications"
-      subtitle="Choose the live changes and service updates that matter to you."
+      subtitle="Choose which journey and service updates you receive."
       icon="notifications_active"
       variant="panel"
     >
       <div v-if="authenticated && !loadingRules && !rulesError" class="space-y-2">
-        <p class="ui-meta">{{ rules.length }}{{ limit == null ? '' : ' / ' + limit }} rules used</p>
+        <p class="ui-meta">{{ rules.length }}{{ limit == null ? '' : ' / ' + limit }} {{ (limit ?? rules.length) === 1 ? 'rule' : 'rules' }} used</p>
         <NotificationDelivery ref="delivery" />
       </div>
     </PageHeader>
 
-    <section
-      v-if="!isLoading && !authenticated"
-      class="ui-panel border-dashed px-5 py-10 text-center"
-    >
-      <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-brand-blue/10 text-brand-blue dark:bg-brand-blue/100/10 dark:text-brand-blue-light">
-        <span class="material-symbols-outlined text-[25px]">lock</span>
-      </span>
-      <h2 class="ui-section-title mt-3">Sign in to view notifications</h2>
-      <p class="mx-auto mt-1 max-w-md text-sm font-medium text-slate-500 dark:text-slate-400">
-        Your notification rules are private to your Travigo account.
-      </p>
-    </section>
+    <SignInPrompt v-if="!isLoading && !authenticated"
+      title="Sign in to manage notifications" message="Your notification rules are private to your account." />
 
     <section
-      v-else-if="loadingRules"
+      v-else-if="isLoading || loadingRules" role="status" aria-label="Loading notifications"
       class="grid gap-3 sm:grid-cols-2"
     >
       <div
@@ -42,32 +32,15 @@
       </div>
     </section>
 
-    <section
-      v-else-if="rulesError"
-      class="rounded-xl border border-red-200 bg-red-50 px-4 py-4 text-sm font-medium text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-100 sm:rounded-xl sm:px-5"
-    >
-      {{ rulesError }} <button class="underline" @click="loadRules">Try again</button>
-    </section>
+    <Notice v-else-if="rulesError" type="error" role="alert">
+      {{ rulesError }} <button type="button" class="font-bold underline" @click="loadRules">Try again</button>
+    </Notice>
 
-    <section
-      v-if="authenticated && !loadingRules && !rulesError"
-      class="space-y-3"
-    >
+    <EmptyState v-else-if="!rules.length" class="ui-panel" icon="notifications_off" title="No rules yet"
+      message="Open a stop, service or journey and tap the bell to choose your notifications." />
+
+    <section v-else class="space-y-3">
       <h2 class="ui-section-title px-1">Your rules</h2>
-
-      <div
-        v-if="rules.length === 0"
-        class="ui-panel border-dashed px-5 py-10 text-center"
-      >
-        <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300">
-          <span class="material-symbols-outlined text-[25px]">notifications_off</span>
-        </span>
-        <h3 class="ui-section-title mt-3">No rules yet</h3>
-        <p class="mx-auto mt-1 max-w-md text-sm font-medium text-slate-500 dark:text-slate-400">
-          Open a stop, service or journey and tap the bell to choose your notifications.
-        </p>
-      </div>
-
       <article v-for="group in groups" :key="group.key" class="ui-panel px-4 py-2">
         <header class="flex flex-wrap items-center gap-2 border-b border-slate-200 py-2 dark:border-slate-800">
           <div class="min-w-0 flex-1 basis-44 [overflow-wrap:anywhere]">
@@ -93,6 +66,9 @@ import { useAuth0 } from '@auth0/auth0-vue'
 import NotificationRuleModal from '@/components/NotificationRuleModal.vue'
 import NotificationRuleRows from '@/components/NotificationRuleRows.vue'
 import NotificationDelivery from '@/components/NotificationDelivery.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import Notice from '@/components/Notice.vue'
+import SignInPrompt from '@/components/SignInPrompt.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import subscriptions from '@/notificationSubscriptions'
 import { auth0CacheScope } from '@/offline/resourceCache'

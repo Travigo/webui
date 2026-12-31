@@ -1,5 +1,5 @@
 <template>
-  <div class="relative flex shrink-0 items-center gap-2" @click.stop>
+  <div class="relative flex shrink-0 items-center gap-2" @click.stop @focusout="closeOnFocusOut">
     <IconButton
       :icon="rules.length ? 'notifications_active' : 'notifications'"
       :class="{ 'text-brand-blue! dark:text-brand-blue-light!': rules.length }"
@@ -10,8 +10,8 @@
       @click="showNotifications"
     />
     <IconButton
+      ref="moreButton"
       icon="more_horiz"
-      :aria-label="saved ? `${entityType} actions, saved` : `${entityType} actions`"
       :aria-expanded="menuOpen"
       :label="saved ? `${entityType} actions, saved` : `${entityType} actions`"
       :shape="shape"
@@ -28,33 +28,31 @@
       </span>
     </IconButton>
 
-    <Transition name="entity-action-menu">
+    <Transition name="ui-menu">
       <div
         v-if="menuOpen"
-        class="absolute right-0 top-12 z-[800] w-64 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl shadow-slate-300/50 dark:border-slate-800 dark:bg-slate-900 dark:shadow-black/40"
+        class="ui-panel absolute right-0 top-12 z-[800] w-60 max-w-[calc(100vw-4rem)]"
       >
         <div class="p-2">
           <button
             type="button"
-            class="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-slate-700 transition hover:bg-brand-blue/10 hover:text-brand-blue dark:text-slate-200 dark:hover:bg-brand-blue/100/10 dark:hover:text-brand-blue-light"
+            class="ui-menu-item"
             @click="share"
           >
-            <span aria-hidden="true" class="material-symbols-outlined" style="font-size: 20px; line-height: 1">ios_share</span>
+            <span aria-hidden="true" class="material-symbols-outlined">ios_share</span>
             Share
           </button>
 
           <button
             type="button"
-            class="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold transition disabled:cursor-not-allowed disabled:text-slate-400 disabled:hover:bg-transparent dark:disabled:text-slate-600"
-            :class="saved ? 'text-brand-blue dark:text-brand-blue-light disabled:text-brand-blue dark:disabled:text-brand-blue-light' : saveDisabled
-              ? 'text-slate-400 dark:text-slate-600'
-              : 'text-slate-700 hover:bg-brand-blue/10 hover:text-brand-blue dark:text-slate-200 dark:hover:bg-brand-blue/100/10 dark:hover:text-brand-blue-light'"
+            class="ui-menu-item disabled:cursor-not-allowed disabled:opacity-60"
+            :class="{ 'text-(--ui-accent)': saved }"
             v-if="supportsSave"
             :disabled="saveDisabled"
             :title="saveLabel"
             @click="save"
           >
-            <span aria-hidden="true" class="material-symbols-outlined" style="font-size: 20px; line-height: 1">{{ saved ? 'bookmark_remove' : 'bookmark' }}</span>
+            <span aria-hidden="true" class="material-symbols-outlined">{{ saved ? 'bookmark_remove' : 'bookmark' }}</span>
             {{ saveLabel }}
           </button>
 
@@ -90,6 +88,7 @@ const subject = computed(() => ({
   entityType: props.entityType, entityIdentifier: props.entityIdentifier, entityName: props.entityName, runDate: props.serviceDate
 }))
 const menuOpen = ref(false)
+const moreButton = ref(null)
 const modal = ref(null)
 const rules = ref([])
 const loading = ref(false)
@@ -122,7 +121,14 @@ function toast(message, type = 'success') {
 }
 function toggleMenu() { menuOpen.value = !menuOpen.value }
 function closeMenu() { menuOpen.value = false }
-function escape(event) { if (event.key === 'Escape') closeMenu() }
+function closeOnFocusOut(event) {
+  if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) closeMenu()
+}
+function escape(event) {
+  if (event.key !== 'Escape' || !menuOpen.value) return
+  closeMenu()
+  moreButton.value?.$el.focus()
+}
 
 onMounted(() => {
   document.addEventListener('click', closeMenu)
@@ -149,7 +155,7 @@ async function share() {
 
 function signIn() {
   closeMenu()
-  auth.loginWithRedirect({ appState: { targetUrl: route.fullPath } })
+  auth.loginWithRedirect({ appState: { target: route.fullPath } })
 }
 
 async function loadRules() {
@@ -237,15 +243,3 @@ async function save() {
   }
 }
 </script>
-<style scoped>
-.entity-action-menu-enter-active,
-.entity-action-menu-leave-active {
-  transition: opacity var(--motion-reveal) ease, transform var(--motion-reveal) var(--motion-ease-out);
-}
-
-.entity-action-menu-enter-from,
-.entity-action-menu-leave-to {
-  opacity: 0;
-  transform: translateY(-0.25rem) scale(0.98);
-}
-</style>

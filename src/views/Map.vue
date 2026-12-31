@@ -1,5 +1,5 @@
 <template>
-  <div class="fullscreen-map bg-slate-100 dark:bg-slate-950" :class="{ 'map-dark': darkMode, 'map-stop-selected': !!currentViewedStop }">
+  <div class="fullscreen-map bg-slate-100 dark:bg-slate-950" :class="{ 'map-dark': darkMode, 'map-stop-selected': !!currentViewedStop }" @keydown.esc="closeStopSheet">
     <mapbox-map
       :access-token="mapboxToken"
       :mapStyle="initialMapStyle"
@@ -12,9 +12,11 @@
       <mapbox-navigation-control position="bottom-right" />
       <mapbox-geolocate-control position="bottom-right" />
 
-      <mapbox-marker v-for="stop in detailedStops" :key="stop.PrimaryIdentifier" :lngLat="stop.Location.coordinates">
+      <mapbox-marker v-for="stop in detailedStops" :key="stop.PrimaryIdentifier" :lngLat="stop.Location.coordinates" anchor="center">
         <template v-slot:icon>
-          <button type="button" class="map-stop-marker-button" :aria-label="`Open ${stop.PrimaryName}`" @click.stop="openStopSheet(stop)">
+          <button type="button" class="map-stop-marker-button" :aria-label="`Open ${stop.PrimaryName}`"
+            :aria-expanded="currentViewedStop?.PrimaryIdentifier === stop.PrimaryIdentifier"
+            @click.stop="openStopSheet(stop, $event.detail === 0)">
             <StopMapMarker
               :stop="stop"
               :selected="currentViewedStop?.PrimaryIdentifier === stop.PrimaryIdentifier"
@@ -32,7 +34,7 @@
         v-bind:key="vehicle.Journey?.PrimaryIdentifier || i"
       >
         <template v-slot:icon>
-          <img src="/icons/bus-svgrepo-com-24x24.png">
+          <img src="/icons/bus-svgrepo-com-24x24.png" :alt="vehicle.Journey?.DestinationDisplay || 'Live vehicle'">
         </template>
 
         <mapbox-popup>
@@ -53,28 +55,28 @@
     <div class="map-status-overlay">
       <div class="map-status-panel">
         <h1 class="text-lg font-bold text-slate-950 dark:text-slate-100">Nearby network</h1>
-        <div class="flex items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
-          <span class="map-count-chip">
+        <div class="flex flex-wrap items-center gap-1 text-xs font-bold text-slate-500 dark:text-slate-400 sm:gap-2">
+          <span class="map-count-chip" :class="{ 'map-count-chip--off': !showStops || currentZoom < dataLoadMinZoom }">
             <span class="material-symbols-outlined text-[15px]" aria-hidden="true">pin_drop</span>
             <span>{{ stopCountLabel }}</span>
           </span>
-          <span class="map-count-chip map-count-chip--live">
+          <span class="map-count-chip" :class="showVehicles ? 'map-count-chip--live' : 'map-count-chip--off'">
             <span class="material-symbols-outlined text-[15px]" aria-hidden="true">directions_bus</span>
             <span>{{ showVehicles ? `${visibleVehicles.length} live` : 'Live off' }}</span>
           </span>
         </div>
       </div>
 
-      <div v-if="currentZoom < dataLoadMinZoom && showStops" class="map-zoom-hint">
+      <div v-if="mapDataError" class="map-error-panel" role="alert">
+        <span class="material-symbols-outlined text-[19px]" aria-hidden="true">cloud_off</span>
+        <span class="min-w-0 flex-1">Map data could not be refreshed.</span>
+        <button type="button" class="shrink-0 rounded-lg bg-amber-100 px-3 py-2 font-bold text-amber-950 dark:bg-amber-400/20 dark:text-amber-100" @click="refreshData()">Retry</button>
+      </div>
+
+      <div v-else-if="currentZoom < dataLoadMinZoom && showStops" class="map-zoom-hint">
         <span class="material-symbols-outlined text-[18px]" aria-hidden="true">zoom_in</span>
         Zoom in to load stops
       </div>
-    </div>
-
-    <div v-if="mapDataError" class="map-error-panel" role="alert">
-      <span class="material-symbols-outlined text-[19px]">cloud_off</span>
-      <span class="min-w-0 flex-1">Map data could not be refreshed.</span>
-      <button type="button" class="shrink-0 rounded-lg bg-amber-100 px-3 py-2 font-bold text-amber-950 dark:bg-amber-400/20 dark:text-amber-100" @click="refreshData()">Retry</button>
     </div>
 
     <button
@@ -82,24 +84,26 @@
       class="map-filter-button"
       aria-label="Open map filters"
       :aria-expanded="mapFiltersOpen"
-      @click="openMapFilters"
+      @click="mapFiltersOpen = true"
     >
-      <span class="material-symbols-outlined text-[22px]">tune</span>
-      <span v-if="activeMapLayerCount > 0" class="map-filter-count">{{ activeMapLayerCount }}</span>
+      <span class="material-symbols-outlined text-[22px]" aria-hidden="true">tune</span>
+      <span v-if="activeMapLayers.length > 0" class="ui-filter-count">{{ activeMapLayers.length }}</span>
     </button>
 
     <Transition name="map-stop-panel" @before-leave="element => element.inert = true">
     <section
       v-if="currentViewedStop"
+      ref="stopSheet"
       class="map-stop-sheet"
-      aria-label="Selected stop details"
+      tabindex="-1"
+      aria-labelledby="map-stop-name"
     >
       <header class="map-stop-sheet__header">
         <div class="map-stop-sheet__top">
           <div class="map-stop-sheet__identity">
             <StopMapMarker :stop="currentViewedStop" selected compact />
             <div class="min-w-0">
-              <h2 class="map-stop-sheet__title">{{ currentViewedStop.PrimaryName }}</h2>
+              <h2 id="map-stop-name" class="map-stop-sheet__title">{{ currentViewedStop.PrimaryName }}</h2>
               <p v-if="currentViewedStop.Descriptor || currentViewedStop.OtherNames?.Descriptor" class="map-stop-sheet__subtitle">
                 {{ currentViewedStop.Descriptor || currentViewedStop.OtherNames?.Descriptor }}
               </p>
@@ -112,7 +116,7 @@
               @click="closeStopSheet"
             >Open stop</router-link>
             <button type="button" class="map-stop-sheet__close" aria-label="Close stop details" @click="closeStopSheet">
-              <span class="material-symbols-outlined">close</span>
+              <span class="material-symbols-outlined" aria-hidden="true">close</span>
             </button>
           </div>
         </div>
@@ -156,72 +160,15 @@
     </Transition>
   </div>
 
-  <Modal
+  <FilterDialog
     v-model:open="mapFiltersOpen"
     title="Map filters"
-    subtitle="Choose which live map layers are shown."
-    icon="tune"
-    close-label="Close map filters"
-    body-class="p-4 sm:p-5"
-  >
-            <section>
-              <div class="mb-2 flex items-end justify-between gap-3">
-                <div>
-                  <h3 class="text-sm font-bold text-slate-950 dark:text-slate-100">Map layers</h3>
-                  <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Stops load when zoomed in. Vehicles refresh automatically.</p>
-                </div>
-                <span class="shrink-0 text-xs font-bold text-brand-blue dark:text-brand-blue-light" v-if="activeMapLayerCount > 0">
-                  {{ activeMapLayerCount }} selected
-                </span>
-              </div>
-
-              <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <button
-                  v-for="layer in mapLayerFilters"
-                  v-bind:key="layer.id"
-                  type="button"
-                  class="flex min-h-16 items-center gap-3 rounded-xl border px-3 py-3 text-left transition"
-                  :class="isMapLayerEnabled(layer.id)
-                    ? 'border-brand-blue/40 bg-brand-blue/10 text-brand-blue shadow-sm dark:border-brand-blue/40 dark:bg-brand-blue/100/10 dark:text-brand-blue-light'
-                    : 'border-slate-200 bg-white text-slate-700 hover:border-brand-blue/20 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-brand-blue/40 dark:hover:bg-brand-blue/100/10'"
-                  @click="toggleMapLayer(layer.id)"
-                >
-                  <span
-                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
-                    :class="isMapLayerEnabled(layer.id) ? 'bg-brand-blue text-white' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'"
-                  >
-                    <span class="material-symbols-outlined text-[21px] leading-none">{{ layer.icon }}</span>
-                  </span>
-                  <span class="min-w-0 flex-1">
-                    <span class="block text-sm font-bold leading-tight">{{ layer.label }}</span>
-                  </span>
-                  <span
-                    class="material-symbols-outlined text-[20px]"
-                    :class="isMapLayerEnabled(layer.id) ? 'text-brand-blue dark:text-brand-blue-light' : 'text-slate-300 dark:text-slate-600'"
-                  >
-                    {{ isMapLayerEnabled(layer.id) ? 'check_circle' : 'radio_button_unchecked' }}
-                  </span>
-                </button>
-              </div>
-            </section>
-
-            <div class="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
-              <button
-                type="button"
-                class="min-h-11 rounded-xl px-3 py-2 text-sm font-bold text-slate-500 transition hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-                @click="clearMapFilters"
-              >
-                Clear all
-              </button>
-              <button
-                type="button"
-                class="min-h-11 rounded-xl bg-brand-blue px-4 py-2 text-sm font-bold text-white shadow-lg shadow-brand-blue/20"
-                @click="closeMapFilters"
-              >
-                Apply filters
-              </button>
-            </div>
-  </Modal>
+    subtitle="Zoom in to see stops. Vehicles refresh automatically."
+    group="Map layers"
+    :options="mapLayerFilters"
+    :selected="activeMapLayers"
+    @apply="applyMapFilters"
+  />
 
 </template>
 
@@ -285,6 +232,10 @@
   outline-offset: 2px;
 }
 
+.fullscreen-map :deep(.mapboxgl-marker:has(.map-stop-marker-button[aria-expanded="true"])) {
+  z-index: 1;
+}
+
 .map-count-chip {
   display: inline-flex;
   min-height: 2rem;
@@ -292,22 +243,23 @@
   gap: 0.3rem;
   border-radius: 999px;
   background: color-mix(in srgb, var(--brand-blue) 12%, var(--ui-panel));
-  color: var(--brand-blue);
+  color: var(--ui-accent);
   padding: 0.25rem 0.6rem;
   white-space: nowrap;
 }
 
 .map-count-chip--live {
-  background: color-mix(in srgb, var(--brand-pink) 13%, var(--ui-panel));
-  color: var(--brand-pink);
+  background: color-mix(in srgb, var(--brand-seafoam) 14%, var(--ui-panel));
+  color: var(--ui-time-live);
+}
+
+.map-count-chip--off {
+  background: var(--ui-subtle);
+  color: var(--ui-muted);
 }
 
 .map-error-panel {
-  position: absolute;
-  left: 1rem;
-  right: 1rem;
-  bottom: 5.5rem;
-  z-index: 40;
+  pointer-events: auto;
   display: flex;
   min-height: 2.75rem;
   align-items: center;
@@ -321,7 +273,7 @@
   backdrop-filter: blur(12px);
 }
 
-:global(.dark) .map-error-panel {
+.map-dark .map-error-panel {
   background: rgb(120 53 15 / 0.9);
   color: #fef3c7;
 }
@@ -357,29 +309,17 @@
   color: var(--brand-blue);
   box-shadow: 0 18px 45px rgb(15 23 42 / 0.16);
   backdrop-filter: blur(14px);
-  transition: background-color 160ms ease, color 160ms ease, transform 160ms ease;
+  transition: background-color var(--motion-feedback), transform var(--motion-reveal) var(--motion-ease-out);
 }
 
 .map-filter-button:hover {
   background: var(--ui-subtle);
-  transform: translateY(-1px);
 }
 
-.map-filter-count {
-  position: absolute;
-  right: -0.25rem;
-  top: -0.25rem;
-  display: flex;
-  min-width: 1.25rem;
-  height: 1.25rem;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid var(--ui-panel);
-  border-radius: 999px;
-  background: var(--brand-blue);
-  color: var(--ui-page);
-  font-size: 0.7rem;
-  font-weight: 900;
+@media (prefers-reduced-motion: no-preference) {
+  .map-filter-button:hover {
+    transform: translateY(-1px);
+  }
 }
 
 .map-stop-sheet {
@@ -389,7 +329,7 @@
   right: 0.75rem;
   bottom: calc(6.5rem + env(safe-area-inset-bottom));
   display: flex;
-  max-height: min(52dvh, 27rem);
+  max-height: min(49dvh, 27rem);
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--ui-border);
@@ -517,7 +457,7 @@
 
 .map-stop-sheet__open {
   background: var(--brand-blue);
-  color: var(--ui-page);
+  color: var(--ui-on-primary);
 }
 
 .map-stop-sheet__close {
@@ -562,7 +502,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  color: #a03c50;
+  color: var(--ui-time-cancelled);
   padding: 0.75rem 1rem 1rem;
   font-size: 0.8rem;
   font-weight: 650;
@@ -582,16 +522,6 @@
   right: 0.7rem;
 }
 
-.map-stop-selected :deep(.mapboxgl-ctrl-bottom-right) {
-  bottom: auto;
-  top: 13.25rem;
-}
-
-.map-stop-selected .map-filter-button {
-  bottom: auto;
-  top: 9rem;
-}
-
 :deep(.mapboxgl-ctrl-group) {
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--ui-border) 85%, transparent);
@@ -605,7 +535,7 @@
   width: 2.75rem;
   height: 2.75rem;
   background-color: transparent;
-  transition: background-color 160ms ease;
+  transition: background-color var(--motion-feedback) ease;
 }
 
 :deep(.mapboxgl-ctrl-group button:hover) {
@@ -648,10 +578,6 @@
   background: var(--ui-subtle);
 }
 
-.map-dark .map-filter-count {
-  border-color: var(--ui-panel);
-}
-
 .map-dark :deep(.mapboxgl-ctrl-group button) {
   color: var(--ui-text);
 }
@@ -670,7 +596,7 @@
 
 .map-dark .map-zoom-hint {
   border-color: rgb(245 158 11 / 0.32);
-  background: rgb(120 53 15 / 0.35);
+  background: rgb(120 53 15 / 0.9);
   color: rgb(253 230 138);
 }
 
@@ -678,6 +604,110 @@
   border-color: var(--ui-border);
   background: var(--ui-panel);
   color: var(--ui-text);
+}
+
+@media (width < 380px) {
+  .map-stop-sheet__identity :deep(.stop-map-marker) {
+    display: none;
+  }
+}
+
+@media (width < 640px) and (height < 640px) {
+  .map-status-overlay {
+    width: calc(100% - 5.5rem);
+  }
+}
+
+@media (width < 640px) and (height > 550px) {
+  :deep(.mapboxgl-ctrl-bottom-left) {
+    bottom: calc(4.25rem + env(safe-area-inset-bottom));
+  }
+
+  :deep(.mapboxgl-ctrl-attrib.mapboxgl-compact) {
+    position: fixed;
+    right: 1rem;
+    bottom: calc(4.625rem + env(safe-area-inset-bottom));
+    margin: 0;
+  }
+}
+
+/* Keep the vertical controls beside the network summary and above the board. */
+@media (width < 640px) and (height >= 720px) {
+  .map-status-overlay {
+    width: calc(100% - 5.5rem);
+  }
+
+  .map-status-panel {
+    flex-wrap: nowrap;
+    padding: 0.5rem;
+    gap: 0.25rem;
+    border-radius: 1rem;
+  }
+
+  .map-status-panel h1 {
+    font-size: clamp(0.875rem, 3.8vw, 1rem);
+    line-height: 1.15;
+  }
+
+  .map-status-panel > div {
+    flex-shrink: 0;
+    justify-content: end;
+    max-width: 70%;
+  }
+
+  .map-count-chip {
+    gap: 0.125rem;
+    padding-inline: 0.375rem;
+  }
+
+  .map-filter-button {
+    top: 5.25rem;
+    bottom: auto;
+  }
+
+  :deep(.mapboxgl-ctrl-bottom-right) {
+    top: 9rem;
+    bottom: auto;
+    right: 0.4375rem;
+  }
+
+  .map-stop-sheet {
+    max-height: min(27rem, calc(100dvh - 28rem - env(safe-area-inset-bottom)));
+  }
+}
+
+/* Only short phones need the controls in a row above the selected stop. */
+@media (width < 480px) and (height < 720px), (width < 640px) and (550px < height < 720px) {
+  .map-stop-sheet {
+    max-height: min(49dvh, calc(100dvh - 18rem - env(safe-area-inset-bottom)));
+  }
+
+  .map-stop-selected .map-status-overlay {
+    visibility: hidden;
+  }
+
+  .map-stop-selected .map-filter-button,
+  .map-stop-selected :deep(.mapboxgl-ctrl-bottom-right) {
+    top: 5rem;
+    bottom: auto;
+  }
+
+  .map-stop-selected :deep(.mapboxgl-ctrl-bottom-right) {
+    right: 4.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .map-stop-selected :deep(.mapboxgl-ctrl-bottom-right .mapboxgl-ctrl-group) {
+    display: flex;
+    margin: 0;
+  }
+
+  .map-stop-selected :deep(.mapboxgl-ctrl-group button + button) {
+    border-top: 0;
+    border-left: 1px solid var(--ui-divider);
+  }
 }
 
 @media (min-width: 640px) {
@@ -694,27 +724,93 @@
   .map-stop-sheet {
     position: fixed;
     left: auto;
-    right: 1.5rem;
+    right: 6.5rem;
     bottom: calc(6.5rem + env(safe-area-inset-bottom));
-    width: min(28rem, calc(100vw - 3rem));
-    min-width: min(24rem, calc(100vw - 3rem));
-    max-height: min(70dvh, 34rem);
-  }
-
-  .map-stop-selected .map-filter-button {
-    right: 1.5rem;
-    top: 7.5rem;
+    width: 28rem;
+    max-height: min(34rem, calc(100dvh - 18.5rem - env(safe-area-inset-bottom)));
   }
 
   :deep(.mapboxgl-ctrl-bottom-right) {
     bottom: calc(11rem + env(safe-area-inset-bottom));
     right: 1.7rem;
   }
+}
+
+@media (min-width: 640px) and (height > 550px) {
+  .map-stop-selected .map-filter-button {
+    top: 7.5rem;
+    right: 1.5rem;
+    bottom: auto;
+  }
 
   .map-stop-selected :deep(.mapboxgl-ctrl-bottom-right) {
+    top: 11.25rem;
+    right: 0.9375rem;
     bottom: auto;
-    right: 1.2rem;
-    top: 12.5rem;
+  }
+}
+
+/* At laptop heights leave a column for the controls. Taller screens fit both
+   the controls and departures against the right edge. */
+@media (min-width: 640px) and (min-height: 864px) {
+  .map-stop-sheet {
+    right: 1.5rem;
+    max-height: min(34rem, calc(100dvh - 30rem - env(safe-area-inset-bottom)));
+  }
+}
+
+@media (min-width: 640px), (min-width: 480px) and (max-height: 550px) {
+  :deep(.mapboxgl-ctrl-attrib) {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    margin: 0;
+  }
+
+  :deep(.mapboxgl-ctrl-attrib.mapboxgl-compact) {
+    bottom: 2rem;
+    right: 1.25rem;
+  }
+}
+
+@media (min-width: 480px) and (max-height: 550px) {
+  .map-status-overlay,
+  .map-stop-sheet {
+    left: 1rem;
+    width: min(28rem, calc(100% - 10rem));
+  }
+
+  .map-stop-selected .map-status-overlay {
+    visibility: hidden;
+  }
+
+  .map-stop-sheet {
+    display: block;
+    width: min(28rem, calc(100% - 13rem));
+    max-height: calc(100dvh - 12.5rem - env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  @media (width < 640px) {
+    .map-stop-sheet {
+      bottom: calc(5rem + env(safe-area-inset-bottom));
+      max-height: calc(100dvh - 10rem - env(safe-area-inset-bottom));
+    }
+  }
+
+  .fullscreen-map :deep(.mapboxgl-ctrl-bottom-right) {
+    display: flex;
+    align-items: start;
+    top: 6rem;
+    bottom: auto;
+    right: 0.75rem;
+  }
+
+  .fullscreen-map .map-filter-button {
+    right: 4.75rem;
+    bottom: auto;
+    top: 9.75rem;
   }
 }
 
@@ -732,7 +828,7 @@
 
 <script>
 import StopMapMarker from '@/components/StopMapMarker.vue'
-import Modal from '@/components/Modal.vue'
+import FilterDialog from '@/components/FilterDialog.vue'
 import DeparturesList from '@/components/DeparturesList.vue'
 import HorizontalScrollFade from '@/components/HorizontalScrollFade.vue'
 import ServiceIcon from '@/components/ServiceIcon.vue'
@@ -751,21 +847,22 @@ const darkMapStyle = 'mapbox://styles/mapbox/dark-v11'
 const mapboxToken = 'pk.eyJ1IjoiYnJpdGJ1cyIsImEiOiJjbDExNzVsOHIwajAxM2Rtc3A4ZmEzNjU2In0.B-307FL4WGtmuwEfQjabOg'
 
 export default {
-  name: 'StopsView',
+  name: 'MapView',
+  inject: ['darkMode'],
   computed: {
     mapStyle() {
       return this.darkMode
         ? darkMapStyle
         : lightMapStyle
     },
-    activeMapLayerCount() {
-      return [this.showStops, this.showVehicles, this.showStopsWithoutServices].filter(Boolean).length
+    activeMapLayers() {
+      return this.mapLayerFilters.filter(layer => this[layer.id]).map(layer => layer.id)
     },
     stopCountLabel() {
       if (!this.showStops) return 'Stops off'
       if (this.currentZoom < this.dataLoadMinZoom) return 'Stops hidden'
       if (this.stopsLoading && !this.stops.length) return 'Loading stops…'
-      return `${this.visibleStops.length.toLocaleString()} stops`
+      return `${this.visibleStops.length.toLocaleString()} ${this.visibleStops.length === 1 ? 'stop' : 'stops'}`
     },
     detailedStops() {
       return this.currentZoom >= this.detailedStopsZoom ? this.visibleStops : []
@@ -896,30 +993,16 @@ export default {
       showStopsWithoutServices: undefined,
       mapFiltersOpen: false,
       mapLayerFilters: [
-        {
-          id: 'stops',
-          label: 'Stops',
-          icon: 'pin_drop'
-        },
-        {
-          id: 'vehicles',
-          label: 'Vehicles',
-          icon: 'directions_bus'
-        },
-        {
-          id: 'stopsWithoutServices',
-          label: 'Stops without services',
-          icon: 'location_off'
-        }
+        { id: 'showStops', label: 'Stops', icon: 'pin_drop' },
+        { id: 'showVehicles', label: 'Vehicles', icon: 'directions_bus' },
+        { id: 'showStopsWithoutServices', label: 'Stops without services', icon: 'location_off' }
       ],
 
       mapboxObject: undefined,
       mapboxToken,
-      darkMode: document.documentElement.classList.contains('dark'),
-      initialMapStyle: document.documentElement.classList.contains('dark') ? darkMapStyle : lightMapStyle,
+      initialMapStyle: this.darkMode ? darkMapStyle : lightMapStyle,
       appliedMapStyle: null,
       mapStyleRequest: null,
-      themeObserver: undefined,
       stopsRequestVersion: 0,
       vehiclesRequestVersion: 0,
 
@@ -931,7 +1014,7 @@ export default {
     }
   },
   components: {
-    Modal,
+    FilterDialog,
     StopMapMarker,
     DeparturesList,
     HorizontalScrollFade,
@@ -945,6 +1028,7 @@ export default {
       this.appliedMapStyle = this.initialMapStyle
       map.on('style.load', this.installStopLayers)
       map.on('idle', this.installStopLayers)
+      map.on('resize', this.revealSelectedStop)
       map.on('click', stopClusterLayer, this.expandStopCluster)
       map.on('click', stopPointLayer, this.openMapStop)
       for (const layer of [stopClusterLayer, stopPointLayer]) {
@@ -1149,58 +1233,68 @@ export default {
           })
       }
     },
-    openStopSheet(stop) {
+    openStopSheet(stop, fromKeyboard = false) {
       this.currentViewedStop = stop
       this.currentViewedStopDepartures = []
       this.loadingDepartures = true
       this.departuresError = false
 
       this.getDepartures(stop)
+      this.$nextTick(() => {
+        this.revealSelectedStop()
+        if (fromKeyboard) this.$refs.stopSheet?.focus({ preventScroll: true })
+      })
+    },
+    revealSelectedStop(event) {
+      const sheet = this.$refs.stopSheet
+      const map = this.mapboxObject
+      if (!sheet || !map || !this.currentViewedStop) return
+
+      // Reserve the expanded board height so the pin only moves once as departures load.
+      const left = sheet.offsetLeft
+      const right = left + sheet.offsetWidth
+      const boardHeight = parseFloat(getComputedStyle(sheet).maxHeight) || sheet.offsetHeight
+      const top = sheet.offsetTop + sheet.offsetHeight - boardHeight
+      const { x, y } = map.project(this.currentViewedStop.Location.coordinates)
+      const gap = 32
+      const { clientWidth, clientHeight } = map.getContainer()
+      const spaceOnLeft = left > gap * 2
+      const spaceOnRight = !spaceOnLeft && clientWidth - right > gap * 2
+      const resized = event?.type === 'resize'
+      const underPanel = x > left - gap && x < right + gap && y > top - gap
+      const nearControls = x > clientWidth - 3 * gap
+      if (!underPanel && !nearControls && !resized && !spaceOnRight) return
+
+      // Keep a clear view of the selected pin when the layout changes on rotation.
+      let targetX = resized || nearControls ? clientWidth / 2 : x
+      let targetY = resized ? clientHeight / 2 : y
+      if (spaceOnLeft) {
+        if (targetY > top - gap) targetX = Math.min(targetX, left - gap)
+      } else if (spaceOnRight) {
+        targetX = Math.max(targetX, right + gap)
+        targetY = clientHeight / 2
+      } else {
+        targetY = Math.min(targetY, top - gap)
+      }
+
+      if (Math.abs(x - targetX) < 1 && Math.abs(y - targetY) < 1) return
+      const animate = !resized && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      map.panBy([x - targetX, y - targetY], { duration: animate ? 220 : 0 })
     },
     closeStopSheet() {
+      if (this.$refs.stopSheet?.contains(document.activeElement)) {
+        this.mapboxObject?.getContainer().querySelector('.map-stop-marker-button[aria-expanded="true"]')?.focus({ preventScroll: true })
+      }
       this.currentViewedStop = undefined
       this.currentViewedStopDepartures = []
       this.loadingDepartures = false
       this.departuresError = false
     },
-    openMapFilters() {
-      this.mapFiltersOpen = true
-    },
-    closeMapFilters() {
-      this.mapFiltersOpen = false
-    },
-    isMapLayerEnabled(layerId) {
-      if (layerId === 'stops') {
-        return this.showStops
+    applyMapFilters(selected) {
+      for (const { id } of this.mapLayerFilters) this[id] = selected.includes(id)
+      if (this.currentViewedStop && (!this.showStops || (!this.showStopsWithoutServices && !this.currentViewedStop.Services?.length))) {
+        this.closeStopSheet()
       }
-
-      if (layerId === 'vehicles') {
-        return this.showVehicles
-      }
-
-      if (layerId === 'stopsWithoutServices') {
-        return this.showStopsWithoutServices
-      }
-
-      return false
-    },
-    toggleMapLayer(layerId) {
-      if (layerId === 'stops') {
-        this.showStops = !this.showStops
-      }
-
-      if (layerId === 'vehicles') {
-        this.showVehicles = !this.showVehicles
-      }
-
-      if (layerId === 'stopsWithoutServices') {
-        this.showStopsWithoutServices = !this.showStopsWithoutServices
-      }
-    },
-    clearMapFilters() {
-      this.showStops = false
-      this.showVehicles = false
-      this.showStopsWithoutServices = false
     },
     getDepartures(stop = this.currentViewedStop) {
       if (!stop) {
@@ -1261,14 +1355,6 @@ export default {
     }
   },
   mounted() {
-    this.darkMode = document.documentElement.classList.contains('dark')
-    this.themeObserver = new MutationObserver(() => {
-      this.darkMode = document.documentElement.classList.contains('dark')
-    })
-    this.themeObserver.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['class']
-    })
     this.refreshTimer = setInterval(this.refreshData.bind(null, false, true), 15000)
   },
   beforeRouteLeave() {  
@@ -1276,7 +1362,6 @@ export default {
   }, 
   beforeUnmount() {
     clearInterval(this.refreshTimer)
-    this.themeObserver?.disconnect()
     this.mapStyleRequest?.abort()
     this.stopsRequestVersion += 1
     this.vehiclesRequestVersion += 1

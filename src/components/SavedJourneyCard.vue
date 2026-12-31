@@ -1,10 +1,10 @@
 <template>
   <router-link
     :to="{ name: 'journeys/view', params: { id: journeyIdentifier } }"
-    class="grid items-center transition hover:bg-(--ui-subtle)"
+    class="group grid items-center transition-colors duration-(--motion-feedback) hover:bg-(--ui-subtle)"
     :class="compact
       ? 'min-h-[3.625rem] grid-cols-[2.5rem_minmax(0,1fr)_auto] gap-2 px-3 py-2.5 sm:gap-3 sm:px-5'
-      : 'grid-cols-[3.25rem_1fr_auto] gap-3 px-4 py-3 sm:grid-cols-[5rem_1fr_auto] sm:gap-4 sm:px-5 sm:py-4'"
+      : 'grid-cols-[3.25rem_minmax(0,1fr)_auto] gap-3 px-4 py-3 sm:grid-cols-[5rem_minmax(0,1fr)_auto] sm:gap-4 sm:px-5 sm:py-4'"
   >
     <ServiceIcon
       v-if="journey?.Service"
@@ -35,7 +35,7 @@
 
     <span class="flex shrink-0 items-center gap-1 text-right">
       <span v-if="departureTime" class="font-bold text-(--ui-text)" :class="compact ? 'text-base tabular-nums' : 'text-sm sm:text-base'">{{ departureTime }}</span>
-      <span v-if="!compact" class="material-symbols-outlined text-2xl text-slate-400 sm:text-3xl">chevron_right</span>
+      <span v-if="!compact" class="material-symbols-outlined text-xl text-(--ui-muted) transition-transform duration-(--motion-feedback) motion-safe:group-hover:translate-x-0.5 sm:text-2xl" aria-hidden="true">chevron_right</span>
     </span>
   </router-link>
 </template>

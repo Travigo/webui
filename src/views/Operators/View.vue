@@ -18,22 +18,10 @@
   </div>
 
   <div v-else class="ui-page ui-page-stack">
-    <PageHeader
-      :title="operator.PrimaryName"
-      :subtitle="operatorSubtitle"
-      icon="business"
-    >
-      <template #meta>
-        <div class="mb-2 flex flex-wrap items-center gap-2">
-          <span class="inline-flex items-center gap-1 rounded-full bg-white/80 px-2.5 py-1 text-xs font-bold text-slate-600 dark:bg-slate-900/80 dark:text-slate-300">
-            Operator
-          </span>
-        </div>
-      </template>
-    </PageHeader>
+    <PageHeader eyebrow="Operator" :title="operator.PrimaryName" :subtitle="operatorSubtitle" icon="business" />
 
-    <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <TabBar :tabs="tabs" :model-value="currentTab" @update:model-value="changeTab" />
+    <section class="ui-panel overflow-clip">
+      <TabBar :tabs="tabs" :model-value="currentTab" :persist="false" @update:model-value="changeTab" />
 
       <OperatorOverview :operator="operator" v-if="currentTab == 'overview'" />
 
@@ -69,8 +57,6 @@ export default {
       error: undefined,
       operatorNotFound: false,
 
-      defaultTab: 'overview',
-      currentTab: null,
       tabs: [
         {
           id: "overview",
@@ -101,6 +87,9 @@ export default {
     TabBar
   },
   computed: {
+    currentTab() {
+      return this.tabs.find(tab => tab.id === this.$route.query.tab)?.id || 'overview'
+    },
     operatorSubtitle() {
       if (this.operator.OperatorGroup?.Name) {
         return `Part of ${this.operator.OperatorGroup.Name}`
@@ -136,28 +125,6 @@ export default {
   },
   mounted () {
     this.getOperator()
-    
-    if (this.$route.query.tab !== undefined) {
-      this.currentTab = this.$route.query.tab
-    } else {
-      this.currentTab = this.defaultTab
-    }
-  },
-  created() {
-    this.$watch(
-      () => this.$route.query,
-      (toQuery, previousQuery) => {
-        if (toQuery.tab == previousQuery.tab) {
-          return
-        }
-
-        if (toQuery.tab !== undefined) {
-          this.currentTab = toQuery.tab
-        } else {
-          this.currentTab = this.defaultTab
-        }
-      }
-    )
-  },
+  }
 }
 </script>

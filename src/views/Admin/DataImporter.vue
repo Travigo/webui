@@ -1,5 +1,5 @@
 <template>
-  <div class="space-y-4 pt-3 sm:space-y-5 sm:pt-4">
+  <div class="ui-page ui-page-stack">
     <PageHeader
       eyebrow="Admin"
       title="Data importer"
@@ -10,11 +10,11 @@
       <template #actions>
         <button
           type="button"
-          class="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-slate-100 px-3 text-sm font-bold text-slate-700 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 sm:rounded-xl"
+          class="ui-button-secondary"
           :disabled="!isAuthenticated || loadingRunner || refreshingRunner"
           @click="loadBatchRunner"
         >
-          <span class="material-symbols-outlined text-[20px]" :class="{ 'animate-spin': loadingRunner || refreshingRunner }">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true" :class="{ 'animate-spin': loadingRunner || refreshingRunner }">
             {{ loadingRunner || refreshingRunner ? 'progress_activity' : 'refresh' }}
           </span>
           Refresh
@@ -22,9 +22,8 @@
       </template>
     </PageHeader>
 
-    <Panel v-if="isAuthenticated && !isAuthLoading && !(loadingRunner && !plan)" :padded="false">
-      <TabBar :tabs="screenTabs" :model-value="activeScreen" @update:model-value="changeScreen" />
-    </Panel>
+    <TabBar v-if="isAuthenticated && !isAuthLoading && !(loadingRunner && !plan)"
+      :tabs="screenTabs" :model-value="activeScreen" @update:model-value="changeScreen" />
 
     <LoadingState
       v-if="isAuthLoading || (loadingRunner && !plan)"
@@ -50,19 +49,19 @@
             <div class="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                class="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-slate-100 px-3 text-sm font-bold text-slate-700 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 sm:rounded-xl"
+                class="ui-button-secondary"
                 @click="selectAllPlanTasks"
               >
-                <span class="material-symbols-outlined text-[20px]">select_all</span>
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">select_all</span>
                 Select all
               </button>
 
               <button
                 type="button"
-                class="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-slate-100 px-3 text-sm font-bold text-slate-700 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 sm:rounded-xl"
+                class="ui-button-secondary"
                 @click="selectNoPlanTasks"
               >
-                <span class="material-symbols-outlined text-[20px]">deselect</span>
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">deselect</span>
                 Clear
               </button>
 
@@ -259,15 +258,15 @@
       </Panel>
 
       <Panel title="Selected run" subtitle="Choose a stage, then a task to read its log." icon="account_tree" :padded="false">
-          <template #actions>
-            <div class="flex items-center gap-2">
+          <template v-if="selectedRun" #actions>
+            <div class="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 class="inline-flex h-9 items-center justify-center gap-2 rounded-xl bg-brand-blue px-3 text-sm font-bold text-white transition hover:bg-brand-blue/90 disabled:cursor-not-allowed disabled:opacity-60"
                 :disabled="!canRetrySelectedRun || retryingRun"
                 @click="retryRun"
               >
-                <span class="material-symbols-outlined text-[19px]" :class="{ 'animate-spin': retryingRun }">
+                <span class="material-symbols-outlined text-[19px]" aria-hidden="true" :class="{ 'animate-spin': retryingRun }">
                   {{ retryingRun ? 'progress_activity' : 'replay' }}
                 </span>
                 {{ retryingRun ? 'Retrying...' : 'Retry run' }}
@@ -278,7 +277,7 @@
                 :disabled="!canCancelSelectedRun || cancellingRun"
                 @click="cancelRun"
               >
-                <span class="material-symbols-outlined text-[19px]" :class="{ 'animate-spin': cancellingRun }">
+                <span class="material-symbols-outlined text-[19px]" aria-hidden="true" :class="{ 'animate-spin': cancellingRun }">
                   {{ cancellingRun ? 'progress_activity' : 'cancel' }}
                 </span>
                 Cancel

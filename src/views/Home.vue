@@ -1,14 +1,12 @@
 <template>
   <div class="ui-page ui-page-stack">
-    <!-- <LocationPicker /> -->
-
     <SearchBar
       ref="stopSearch"
       input-id="home-stop-search"
-      label="Search stops, stations or routes"
-      placeholder="Search stops, stations or routes"
+      label="Search stops and stations"
+      placeholder="Find a stop or station"
       searchClasses="h-14 rounded-xl border-slate-200 bg-white px-4 text-base text-slate-900 shadow-sm placeholder:text-slate-600 sm:h-[4.25rem] sm:px-5 sm:text-lg lg:h-20 lg:text-xl"
-      :showIcons="true"
+      show-icons flush
     />
 
     <CommuteJourneyCard
@@ -80,15 +78,20 @@
 
     <section class="ui-page-stack" aria-labelledby="home-departures-and-stops">
       <div>
-        <h2 id="home-departures-and-stops" class="ui-section-title mb-1 px-1">{{ stopPanelTab === 'saved' ? 'Journeys & stops' : 'Departures & stops' }}</h2>
-        <div class="ui-panel">
-          <TabBar
-            :tabs="stopPanelTabs"
-            :model-value="stopPanelTab"
-            :persist="false"
-            @update:model-value="changeStopPanel"
-          />
+        <div class="mb-2 flex min-h-7 items-center justify-between gap-2 px-1">
+          <h1 id="home-departures-and-stops" class="ui-section-title">{{ stopPanelTab === 'saved' ? 'Journeys & stops' : 'Departures & stops' }}</h1>
+          <router-link v-if="stopPanelTab === 'saved' && auth0.isAuthenticated" :to="{ name: 'saved/home' }"
+            class="-my-2 inline-flex min-h-11 items-center gap-1 text-sm font-bold text-(--ui-accent) hover:underline">
+            Manage<span class="sr-only"> saved items</span>
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_right</span>
+          </router-link>
         </div>
+        <TabBar
+          :tabs="stopPanelTabs"
+          :model-value="stopPanelTab"
+          :persist="false"
+          @update:model-value="changeStopPanel"
+        />
       </div>
 
       <HomeDeparturesPreview
@@ -117,20 +120,18 @@
               Search for a stop
             </button>
           </div>
-          <p v-else-if="nearbyStopsStatus" class="ui-body px-3 py-2 sm:px-5" role="status">{{ nearbyStopsStatus }}</p>
+          <p v-else-if="nearbyStopsStatus" class="ui-body px-3 py-3 sm:px-5" role="status">{{ nearbyStopsStatus }}</p>
         </template>
       </HomeDeparturesPreview>
 
+      <SignInPrompt v-if="stopPanelTab === 'saved' && !auth0.isLoading && !auth0.isAuthenticated"
+        title="Sign in to see your saved items" message="Keep your favourite stops and journeys close at hand." />
+
       <section v-if="stopPanelTab === 'saved' && auth0.isAuthenticated" class="ui-panel overflow-clip" aria-labelledby="home-saved-journeys">
-        <HomePanelHeader heading-id="home-saved-journeys" title="Saved journeys">
-          <router-link
-            :to="{ name: 'saved/home' }"
-            class="inline-flex min-h-11 shrink-0 items-center rounded-xl px-2 text-sm font-bold text-brand-blue hover:bg-brand-blue/10 dark:text-brand-blue-light"
-          >All saved items</router-link>
-        </HomePanelHeader>
+        <HomePanelHeader heading-id="home-saved-journeys" title="Saved journeys" icon="route" />
         <LoadingState v-if="loadingSavedStops && !homeSavedJourneys.length" title="Loading saved journeys" compact bare :rows="2" :show-tabs="false" />
-        <p v-else-if="savedStopsError && !homeSavedJourneys.length" class="ui-body px-3 pb-3 sm:px-5" role="status">{{ savedStopsError }}</p>
-        <p v-else-if="!homeSavedJourneys.length" class="ui-body px-3 pb-3 sm:px-5">
+        <p v-else-if="savedStopsError && !homeSavedJourneys.length" class="ui-body px-3 py-3 sm:px-5" role="status">{{ savedStopsError }}</p>
+        <p v-else-if="!homeSavedJourneys.length" class="ui-body px-3 py-3 sm:px-5">
           {{ featuredSavedJourneyOnHome ? 'Your saved journey is featured above.' : 'No saved journeys yet.' }}
         </p>
         <div v-else class="divide-y divide-(--ui-divider)">
@@ -144,10 +145,8 @@
         </div>
       </section>
 
-      <div class="ui-panel">
-        <Transition name="ui-fade" @leave="(_, remove) => remove()">
-        <div v-if="stopPanelTab === 'nearby'" key="nearby">
-        <HomePanelHeader title="Nearby stops" />
+      <section v-if="stopPanelTab === 'nearby'" class="ui-panel overflow-clip ui-results-reveal" aria-labelledby="home-nearby-stops">
+        <HomePanelHeader heading-id="home-nearby-stops" title="Nearby stops" icon="location_on" />
         <StopInfo
           v-for="stop in homeNearbyStops"
           v-bind:key="stopKey(stop)"
@@ -159,68 +158,51 @@
         />
 
         <router-link :to="{ name: 'map' }" class="flex items-center justify-center gap-1 px-4 py-3 text-sm font-bold text-brand-blue dark:text-brand-blue-light sm:gap-2 sm:px-5">
-          {{ nearbyStops.length ? 'See all nearby stops' : 'Explore map' }}
-          <span class="material-symbols-outlined text-xl sm:text-2xl">chevron_right</span>
+          {{ homeNearbyStops.length ? 'See all nearby stops' : 'Explore the map' }}
+          <span class="material-symbols-outlined text-xl" aria-hidden="true">chevron_right</span>
         </router-link>
+      </section>
+
+      <div v-else-if="stopPanelTab === 'saved' && auth0.isAuthenticated" class="ui-panel overflow-clip ui-results-reveal">
+        <HomePanelHeader title="Saved stops" icon="location_on" />
+
+        <LoadingState
+          v-if="loadingSavedStops"
+          title="Loading saved stops"
+          subtitle="Fetching your quick-access stops."
+          compact
+          bare
+          :rows="3"
+          :show-tabs="false"
+        />
+
+        <div v-else-if="savedStopsError" class="px-4 pb-4 sm:px-5 sm:pb-5">
+          <div class="rounded-xl border border-amber-100 bg-amber-50 px-3 py-3 text-sm font-medium text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+            {{ savedStopsError }}
+          </div>
         </div>
 
-        <div v-else key="saved">
-          <HomePanelHeader title="Saved stops">
-            <router-link
-              :to="{ name: 'saved/home' }"
-              class="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl px-2 text-sm font-bold text-brand-blue transition hover:bg-brand-blue/10 sm:min-h-10 dark:text-brand-blue-light dark:hover:bg-brand-blue/100/10"
-            >
-              Manage
-              <span class="material-symbols-outlined text-[18px]">chevron_right</span>
-            </router-link>
-          </HomePanelHeader>
+        <p v-else-if="!homeSavedStops.length" class="ui-body px-3 py-3 sm:px-5">No saved stops yet.</p>
 
-          <LoadingState
-            v-if="loadingSavedStops"
-            title="Loading saved stops"
-            subtitle="Fetching your quick-access stops."
-            compact
-            bare
-            :rows="3"
-            :show-tabs="false"
-          />
-
-          <div v-else-if="savedStopsError" class="px-4 pb-4 sm:px-5 sm:pb-5">
-            <div class="rounded-xl border border-amber-100 bg-amber-50 px-3 py-3 text-sm font-medium text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
-              {{ savedStopsError }}
-            </div>
-          </div>
-
-          <div v-else-if="!auth0.isAuthenticated" class="px-4 pb-4 sm:px-5 sm:pb-5">
-            <div class="rounded-xl border border-brand-blue/20 bg-brand-blue/10 px-3 py-3 text-sm font-medium text-brand-blue-dark dark:border-brand-blue/40 dark:bg-brand-blue/100/10 dark:text-brand-blue-light">
-              <button type="button" class="min-h-11 font-bold underline underline-offset-2" @click="auth0.loginWithRedirect({ appState: { targetUrl: $route.fullPath } })">Sign in</button> to see your saved journeys and stops.
-            </div>
-          </div>
-
-          <div v-else-if="homeSavedStops.length === 0" class="px-4 pb-4 sm:px-5 sm:pb-5">
-            <div class="rounded-xl border border-slate-100 bg-slate-50 px-3 py-3 text-sm font-medium text-slate-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300">
-              You do not have any saved stops yet.
-            </div>
-          </div>
-
-          <StopInfo
-            v-for="stop in homeSavedStops"
-            v-bind:key="stopKey(stop)"
-            :stop="stop"
-            :bordered="true"
-            compact
-            compact-services
-            meta-icon=""
-            distance-label-fallback=""
-          />
-        </div>
-        </Transition>
+        <StopInfo
+          v-for="stop in homeSavedStops"
+          v-bind:key="stopKey(stop)"
+          :stop="stop"
+          :bordered="true"
+          compact
+          compact-services
+          meta-icon=""
+          distance-label-fallback=""
+        />
       </div>
     </section>
 
-    <details class="ui-disclosure ui-panel group px-4 sm:px-5" :open="statsOpen" @toggle="toggleStats">
+    <details class="ui-disclosure ui-panel group px-3 sm:px-5" :open="statsOpen" @toggle="toggleStats">
       <summary class="flex min-h-14 cursor-pointer list-none items-center justify-between gap-2">
-        <span class="ui-section-title">Network summary</span>
+        <span class="ui-section-title flex items-center gap-2">
+          <span class="material-symbols-outlined text-[20px] text-(--ui-accent)" aria-hidden="true">monitoring</span>
+          Network summary
+        </span>
         <span class="material-symbols-outlined text-xl transition-transform duration-(--motion-sheet) group-open:rotate-180" aria-hidden="true">expand_more</span>
       </summary>
       <p v-if="statsGeneratedAt" class="mb-2 text-xs font-medium text-slate-600 dark:text-slate-300">Generated {{ statsGeneratedAt }}</p>
@@ -256,15 +238,15 @@
         class="my-4 flex items-center gap-3 border-t border-slate-100 px-1 pt-4 text-left transition hover:text-brand-blue dark:border-slate-800 sm:px-0"
       >
         <span class="ui-icon">
-          <span class="material-symbols-outlined text-[22px]">database</span>
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">database</span>
         </span>
         <span class="min-w-0 flex-1">
-          <span class="block text-sm font-bold text-slate-950 dark:text-slate-100 sm:text-base">Supported data</span>
+          <span class="block text-sm font-bold text-slate-950 dark:text-slate-100 sm:text-base">Data sources</span>
           <span class="mt-0.5 block text-xs font-medium text-slate-500 dark:text-slate-400 sm:text-sm">
-            View transport data providers, datasets, coverage, and supported object types.
+            See which providers and regions Travigo covers.
           </span>
         </span>
-        <span class="material-symbols-outlined shrink-0 text-xl text-slate-400">chevron_right</span>
+        <span class="material-symbols-outlined shrink-0 text-xl text-slate-400" aria-hidden="true">chevron_right</span>
       </router-link>
     </details>
 
@@ -319,7 +301,7 @@ import SearchBar from '@/components/SearchBar.vue'
 import CommuteJourneyCard from '@/components/CommuteJourneyCard.vue'
 import { useAuth0 } from '@auth0/auth0-vue'
 import { getApiAccessToken } from '@/auth'
-import LocationPicker from '@/components/LocationPicker.vue'
+import SignInPrompt from '@/components/SignInPrompt.vue'
 import LoadingState from '@/components/LoadingState.vue'
 import Modal from '@/components/Modal.vue'
 import ServiceIcon from '@/components/ServiceIcon.vue'
@@ -368,7 +350,7 @@ export default {
   components: {
     SearchBar,
     CommuteJourneyCard,
-    LocationPicker,
+    SignInPrompt,
     HomeDeparturesPreview,
     HomePanelHeader,
     LoadingState,
@@ -457,7 +439,7 @@ export default {
     },
     nearbyStopsStatus() {
       if (this.loadingNearbyStops) {
-        return 'Finding stops near your current location...'
+        return 'Finding nearby stops…'
       }
 
       if (this.nearbyStops.length > 0) {
@@ -465,14 +447,14 @@ export default {
       }
 
       if (this.nearbyStopsError) return ''
-      return this.nearbyStopsPosition ? 'No stops found nearby' : 'Find stops around you'
+      return this.nearbyStopsPosition ? 'No stops found nearby.' : 'See departures from stops near you.'
     },
     nearbyStopsButtonLabel() {
       if (this.loadingNearbyStops) {
         return 'Finding'
       }
 
-      return this.nearbyStops.length > 0 ? 'Refresh nearby' : 'Use location'
+      return this.nearbyStops.length > 0 ? 'Refresh' : 'Use location'
     },
     featuredSavedJourney() {
       const journeys = this.savedJourneys

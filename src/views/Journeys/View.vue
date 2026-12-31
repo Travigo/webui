@@ -7,7 +7,7 @@
 
   <div v-else-if="journey" class="ui-page ui-page-stack">
     <header class="ui-panel px-3 py-2 sm:px-5 sm:py-3">
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-1 min-[360px]:gap-2">
         <div class="min-w-0 flex-1">
           <router-link
             v-if="journey.Service?.PrimaryIdentifier"
@@ -17,27 +17,29 @@
             :title="`View ${journey.Service.ServiceName || journey.Service.PrimaryName || 'service'} details`"
           >
             <ServiceIcon
-              class="h-6 max-w-full overflow-hidden rounded-md px-2 text-xs font-bold shadow-sm [&_span.w-full]:truncate"
+              class="h-6 max-w-full overflow-hidden rounded-md px-2 text-xs font-bold shadow-sm max-[360px]:px-1 [&_span.w-full]:truncate"
               style="line-height: 24px"
               :service="journey.Service"
             />
           </router-link>
           <ServiceIcon
             v-else-if="journey.Service!==undefined"
-            class="h-6 max-w-full overflow-hidden rounded-md px-2 text-xs font-bold shadow-sm [&_span.w-full]:truncate"
+            class="h-6 max-w-full overflow-hidden rounded-md px-2 text-xs font-bold shadow-sm max-[360px]:px-1 [&_span.w-full]:truncate"
             style="line-height: 24px"
             :service="journey.Service"
           />
         </div>
         <IconButton
           icon="refresh"
-          label="Refresh realtime journey"
+          label="Refresh journey"
+          title="Refresh journey"
           :disabled="loadingRealtime"
           :spinning="loadingRealtime"
           @click="getRealtimeJourney()"
         />
 
         <EntityActionButtons
+          class="max-[360px]:gap-1"
           entity-type="Journey"
           :entity-name="journeyHeaderTitle"
           :entity-identifier="$route.params.id"
@@ -46,19 +48,18 @@
           shape="square"
         />
       </div>
-      <div class="flex flex-wrap items-center gap-1 min-[360px]:gap-2 text-xs font-medium text-(--ui-muted)">
-        <span
-          class="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-bold"
-          :class="journeyStatus.classes"
-        >
-          <span class="material-symbols-outlined text-[15px]" aria-hidden="true">{{ journeyStatus.icon }}</span>
-          {{ journeyStatus.label }}
-        </span>
-        <span v-if="journeyServiceDateLabel">{{ journeyServiceDateLabel }}</span>
+      <div class="flex items-center justify-between gap-2 text-xs font-medium text-(--ui-muted)">
+        <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <span class="inline-flex items-center gap-1 rounded-full px-2 py-1 font-bold" :class="journeyStatus.classes">
+            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">{{ journeyStatus.icon }}</span>
+            {{ journeyStatus.label }}
+          </span>
+          <time v-if="journeyServiceDateLabel" :datetime="journeyServiceDate">{{ journeyServiceDateLabel }}</time>
+        </div>
         <button
           v-if="headerJourneyDetailsItem"
           type="button"
-          class="ml-auto inline-flex min-h-11 min-w-0 items-center gap-1 text-xs font-bold text-brand-blue dark:text-brand-blue-light"
+          class="inline-flex min-h-11 max-w-1/2 shrink-0 items-center gap-1 rounded-lg font-bold text-(--ui-accent) hover:underline"
           :title="currentTab === 'details' ? 'View timeline' : headerJourneyDetailsItem.action"
           @click="changeTab(currentTab === 'details' ? 'timeline' : 'details')"
         >
@@ -69,10 +70,14 @@
         </button>
       </div>
 
+      <p v-if="monitorLeg && monitorLeg.alight < journeyPoints.length - 1 && monitorLeg.destinationName !== journeyTitle"
+        class="mt-1 text-xs font-medium text-(--ui-muted) wrap-anywhere">
+        Towards {{ journeyTitle }}
+      </p>
       <h1 class="my-2 text-base font-bold leading-tight tracking-tight text-(--ui-text) sm:text-lg">
-        <template v-if="journeyPoints.length > 1 && journeyPoints.at(-1).lastOne">
+        <template v-if="headerStops.length">
           <span
-            v-for="index in [0, journeyPoints.length - 1]"
+            v-for="({ name, time }, index) in headerStops"
             :key="index"
             class="relative grid grid-cols-[1rem_minmax(0,1fr)_auto] gap-x-2 first:pb-2"
           >
@@ -82,14 +87,14 @@
             </span>
             <span class="wrap-anywhere">
               <span class="sr-only">{{ index ? 'To' : 'From' }}</span>
-              {{ index ? journeyTitle : journeyPoints[0].stop.PrimaryName }}
+              {{ name }}
             </span>
             <span
-              class="tabular-nums"
-              :class="journey.RealtimeJourney?.Cancelled ? 'ui-time-cancelled line-through' : timelineTimes[index].colour"
+              class="text-right tabular-nums"
+              :class="journey.RealtimeJourney?.Cancelled ? 'ui-time-cancelled line-through' : time.colour"
             >
-              <span v-if="!timelineTimes[index].cancelled" class="sr-only">{{ timelineTimes[index].label }}</span>
-              {{ timelineTimes[index].display }}
+              <span v-if="!time.cancelled" class="sr-only">{{ time.label }}</span>
+              {{ time.display }}
             </span>
           </span>
         </template>
@@ -106,29 +111,25 @@
         <router-link class="underline" :to="{ path: $route.path, query: { date: $route.query.date } }">Choose new stops</router-link>
       </p>
       <div v-if="monitorLeg">
-        <p v-if="!editingStops && (monitorLeg.board || monitorLeg.alight !== journeyPoints.length - 1)" class="mb-1 text-xs text-(--ui-muted) wrap-anywhere">
-          {{ monitorLeg.originName }} → {{ monitorLeg.destinationName }}
-        </p>
         <TripActions :legs="[monitorLeg]" single>
           <button
             type="button"
-            class="inline-flex min-h-11 flex-col items-center justify-center gap-1.5 rounded-lg hover:bg-(--ui-subtle) sm:flex-row"
             :aria-expanded="editingStops"
             aria-controls="journey-stop-selectors"
             @click="editingStops = !editingStops"
           >
-            <span class="material-symbols-outlined text-[18px]!" aria-hidden="true">{{ editingStops ? 'check' : 'edit_location_alt' }}</span>
-            {{ editingStops ? 'Done' : 'Change stops' }}
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">{{ editingStops ? 'check' : 'edit_location_alt' }}</span>
+            {{ editingStops ? 'Done' : 'Edit stops' }}
           </button>
         </TripActions>
-        <div v-show="editingStops" id="journey-stop-selectors" class="mt-2 grid gap-2 text-sm text-(--ui-muted) sm:grid-cols-2">
+        <div v-show="editingStops" id="journey-stop-selectors" class="mt-3 grid gap-2 text-sm text-(--ui-muted) sm:grid-cols-2">
           <label class="min-w-0">From
-            <select :value="monitorLeg.board" @change="tripBoard = Number($event.target.value)" class="block min-h-11 w-full rounded-lg bg-(--ui-subtle) px-2">
+            <select :value="monitorLeg.board" @change="setJourneyStops(Number($event.target.value), monitorLeg.alight)" class="mt-1 block min-h-11 w-full truncate rounded-lg border border-(--ui-border) bg-(--ui-panel) pl-2 pr-8 text-(--ui-text)">
               <option v-for="(point, i) in journeyPoints.slice(0, monitorLeg.alight)" :key="i" :value="i" :disabled="!allowsCall(point, 'Pickup')">{{ point.stop.PrimaryName }}</option>
             </select>
           </label>
           <label class="min-w-0">To
-            <select :value="monitorLeg.alight" @change="tripAlight = Number($event.target.value)" class="block min-h-11 w-full rounded-lg bg-(--ui-subtle) px-2">
+            <select :value="monitorLeg.alight" @change="setJourneyStops(monitorLeg.board, Number($event.target.value))" class="mt-1 block min-h-11 w-full truncate rounded-lg border border-(--ui-border) bg-(--ui-panel) pl-2 pr-8 text-(--ui-text)">
               <option v-for="(point, i) in journeyPoints" :key="i" :value="i" :disabled="i <= monitorLeg.board || !allowsCall(point, 'Setdown')">{{ point.stop.PrimaryName }}</option>
             </select>
           </label>
@@ -587,8 +588,6 @@ export default {
       journey: null,
       journeyPoints: [],
       editingStops: false,
-      tripBoard: null,
-      tripAlight: null,
 
       serviceAlerts: [],
 
@@ -670,11 +669,21 @@ export default {
 
       return origin && destination ? `${origin} → ${destination}` : destination
     },
+    headerStops() {
+      const points = this.journeyPoints
+      if (points.length < 2 || !points.at(-1).lastOne) return []
+      const origin = points[this.monitorLeg?.board ?? 0]
+      const destination = points[this.monitorLeg?.alight ?? points.length - 1]
+      return [
+        { name: origin.stop.PrimaryName, time: this.pointTime(origin, false) },
+        { name: destination.lastOne ? this.journeyTitle : destination.stop.PrimaryName, time: this.pointTime(destination, true) }
+      ]
+    },
     monitorLeg() {
       const points = this.journeyPoints
       if (!this.journeyServiceDate || points.length < 2) return null
       const query = this.$route.query
-      const selection = selectedStops(points, query, this.tripBoard, this.tripAlight, this.journey.ScheduleFingerprint)
+      const selection = selectedStops(points, query, this.journey.ScheduleFingerprint)
       if (!selection) return null
       const { board, alight } = selection
       return {
@@ -990,8 +999,7 @@ export default {
     }
   },
   watch: {
-    '$route.fullPath'() {
-      this.tripBoard = this.tripAlight = null
+    currentTab() {
       this.editingStops = false
     },
     journeyResourceKey() {
@@ -999,7 +1007,6 @@ export default {
       this.journey = null
       this.journeyPoints = []
       this.editingStops = false
-      this.tripBoard = this.tripAlight = null
       this.serviceAlerts = []
       this.stopServiceAlerts = {}
       this.doorSideByStop = {}
@@ -1011,6 +1018,12 @@ export default {
   },
   methods: {
     allowsCall,
+    setJourneyStops(board, alight) {
+      // Use the same stop references and call indexes as links from the planner.
+      const from = this.journeyPoints[board].stopRef
+      const to = this.journeyPoints[alight].stopRef
+      this.$router.replace({ query: { ...this.$route.query, from, to, board, alight }, hash: this.$route.hash })
+    },
     cacheAgeLabel,
     transportIcon(type) {
       return {

@@ -12,12 +12,12 @@
       type="button"
       v-for="tab in tabs"
       v-bind:key="tab.id"
-      class="relative flex h-11 items-center justify-center gap-1.5 rounded-lg text-xs font-bold text-slate-500 transition-colors duration-(--motion-feedback) sm:text-sm dark:text-slate-400"
-      :class="{'text-brand-blue dark:text-brand-blue-light': modelValue === tab.id}"
+      class="@container relative flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-colors duration-(--motion-feedback) sm:text-sm"
+      :class="modelValue === tab.id ? 'text-(--ui-accent)' : 'text-(--ui-muted) hover:text-(--ui-text)'"
       :aria-pressed="modelValue === tab.id"
       @click="selectTab(tab.id)"
     >
-      <span v-if="tab.icon" class="material-symbols-outlined text-[20px]" aria-hidden="true">{{ tab.icon }}</span>
+      <span v-if="tab.icon" class="material-symbols-outlined shrink-0 text-[19px] @max-[6.5rem]:hidden" aria-hidden="true">{{ tab.icon }}</span>
       <span>{{ tab.name }}</span>
     </button>
   </div>

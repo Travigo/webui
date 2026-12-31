@@ -1,10 +1,10 @@
 <template>
   <div class="rounded-xl border px-4 py-3 text-sm font-medium" :class="toneClass">
     <div class="flex items-start gap-3">
-      <span v-if="resolvedIcon" class="material-symbols-outlined mt-0.5 text-[20px] leading-none">
+      <span v-if="resolvedIcon" class="material-symbols-outlined shrink-0 text-[20px] leading-none" aria-hidden="true">
         {{ resolvedIcon }}
       </span>
-      <div class="min-w-0">
+      <div class="min-w-0 wrap-anywhere">
         <h2 v-if="title" class="font-bold">
           {{ title }}
         </h2>
@@ -45,7 +45,7 @@ export default {
         warning: 'warning',
         error: 'error',
         neutral: ''
-      }[this.type] || 'info'
+      }[this.type] ?? 'info'
     },
     toneClass() {
       return {

@@ -12,9 +12,13 @@
 .text-slate-800,
 .text-slate-700,
 .text-slate-600,
+.text-slate-500,
 .text-gray-700,
 .text-gray-600,
-.text-gray-500 { color: #686b80; }
+.text-gray-500 { color: var(--ui-muted); }
+
+/* Text on tinted panels needs a stronger shade than the brand fill. */
+.text-brand-blue { color: var(--ui-accent); }
 
 html.dark,
 html.dark body {
@@ -183,10 +187,10 @@ html.dark .hover\:bg-blue-50:hover {
 }
 
 /* Brand accents follow the selected palette in both themes. */
-html.dark .bg-brand-blue { background-color: #a0a2e6; color: #171923; }
-html.dark .hover\:bg-brand-blue-dark:hover { background-color: #8b8dd2; }
+html.dark .bg-brand-blue { background-color: var(--brand-blue); color: var(--ui-on-primary); }
+html.dark .hover\:bg-brand-blue-dark:hover { background-color: var(--ui-primary-hover); }
 html.dark .text-brand-blue,
-html.dark .dark\:text-brand-blue-light { color: #a0a2e6; }
+html.dark .dark\:text-brand-blue-light { color: var(--ui-accent); }
 html.dark .bg-brand-pink { background-color: #f18fbb; }
 html.dark .text-brand-pink { color: #f18fbb; }
 

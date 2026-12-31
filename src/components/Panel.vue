@@ -5,8 +5,8 @@
       class="ui-panel-header"
       :class="headerClass"
     >
-      <div class="flex min-w-0 items-start gap-3">
-        <span v-if="icon" class="ui-icon h-9 w-9">
+      <div class="flex min-w-0 grow basis-48 items-start gap-3">
+        <span v-if="icon" class="ui-icon" aria-hidden="true">
           <span class="material-symbols-outlined text-[21px] leading-none">{{ icon }}</span>
         </span>
         <div class="min-w-0">
@@ -21,7 +21,7 @@
         </div>
       </div>
 
-      <div v-if="$slots.actions" class="shrink-0">
+      <div v-if="$slots.actions" class="max-w-full">
         <slot name="actions"></slot>
       </div>
     </div>

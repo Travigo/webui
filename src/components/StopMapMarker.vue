@@ -227,7 +227,7 @@ export default {
   color: var(--ui-text);
   box-shadow: 0 2px 8px rgb(23 25 35 / 0.35);
   padding: 0;
-  transition: transform 140ms ease, background-color 140ms ease, color 140ms ease;
+  transition: transform var(--motion-fade) ease, background-color var(--motion-fade) ease, color var(--motion-fade) ease;
 }
 
 .stop-map-marker__content {
@@ -254,7 +254,7 @@ export default {
   visibility: hidden;
   opacity: 0;
   transform: translateY(-50%) scale(0.96);
-  transition: opacity 120ms ease, transform 120ms ease, visibility 120ms;
+  transition: opacity var(--motion-feedback) ease, transform var(--motion-feedback) ease, visibility var(--motion-feedback);
 }
 
 .stop-map-marker--route-labels-visible .stop-map-marker__routes {
@@ -348,7 +348,7 @@ export default {
   font-weight: 800;
   line-height: 1;
   padding-inline: 0.12rem;
-  transition: opacity 120ms ease, visibility 120ms;
+  transition: opacity var(--motion-feedback) ease, visibility var(--motion-feedback);
 }
 
 @media (hover: hover) and (pointer: fine) {

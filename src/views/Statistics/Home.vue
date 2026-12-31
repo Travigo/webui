@@ -1,29 +1,15 @@
-<template>
-  <div class="ui-page ui-page-stack">
-    <PageHeader
-      title="Statistics"
-      subtitle="Performance and reliability insights for public transport."
-      icon="monitoring"
-      variant="panel"
-    />
+<script setup>
+import PageHeader from '@/components/PageHeader.vue'
+</script>
 
-    <Notice type="warning" title="Coming soon">
-      <p class="leading-relaxed">
-        Here you will be able to see statistics on how on-time bus services &amp; operators really are based on previously recorded bus journeys.
-      </p>
-    </Notice>
+<template>
+  <div class="ui-page">
+    <PageHeader title="Statistics" subtitle="Network-wide statistics are coming soon." icon="monitoring">
+      <p class="ui-body">To check punctuality or recent runs, choose an operator and open one of its services.</p>
+      <router-link class="ui-button-secondary" :to="{ name: 'operators/home' }">
+        Browse operators
+        <span aria-hidden="true" class="material-symbols-outlined text-[18px]">arrow_forward</span>
+      </router-link>
+    </PageHeader>
   </div>
 </template>
-
-<script>
-import Notice from '@/components/Notice.vue'
-import PageHeader from '@/components/PageHeader.vue'
-
-export default {
-  name: 'StatisticsHome',
-  components: {
-    Notice,
-    PageHeader,
-  },
-}
-</script>

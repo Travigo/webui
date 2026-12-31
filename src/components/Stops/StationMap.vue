@@ -1,26 +1,17 @@
 <template>
   <div class="space-y-4 px-4 py-4">
-    <div class="flex items-start justify-between gap-3">
-      <div>
-        <div class="flex items-center gap-2">
-          <span class="material-symbols-outlined text-[20px] text-brand-blue">map</span>
-          <h2 class="text-sm font-bold text-slate-950">Map</h2>
-          <span
-            v-if="isTrainStation"
-            class="rounded-full bg-brand-pink/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand-pink"
-          >
-            Station detail
-          </span>
-        </div>
-        <p class="mt-1 text-sm text-slate-600">
-          {{ mapDescription }}
-        </p>
+    <div class="flex items-start gap-2">
+      <span class="material-symbols-outlined text-[20px] text-(--ui-accent)" aria-hidden="true">map</span>
+      <div class="min-w-0">
+        <h2 class="ui-row-title wrap-anywhere">{{ stop?.PrimaryName || 'Stop map' }}</h2>
+        <p v-if="loading" class="ui-meta mt-1" role="status">Loading station layout…</p>
+        <p v-else-if="hasMappedFeatures" class="ui-meta mt-1" role="status">{{ mapSummary }}</p>
       </div>
     </div>
 
     <div
       ref="mapContainer"
-      class="station-map relative h-[430px] overflow-hidden rounded-xl border border-slate-200 bg-slate-100 sm:h-[560px]"
+      class="station-map relative isolate h-[430px] max-h-[max(15rem,calc(100dvh-10rem))] overflow-hidden rounded-xl border border-(--ui-border) bg-(--ui-subtle) sm:h-[560px]"
       :class="{ 'is-fullscreen': isFullscreen }"
     >
         <mapbox-map
@@ -149,7 +140,7 @@
             :aria-pressed="isFullscreen"
             @click="toggleFullscreen"
           >
-            <span class="material-symbols-outlined text-[21px]">{{ isFullscreen ? 'fullscreen_exit' : 'fullscreen' }}</span>
+            <span class="material-symbols-outlined text-[21px]" aria-hidden="true">{{ isFullscreen ? 'fullscreen_exit' : 'fullscreen' }}</span>
           </button>
           <button
             v-if="hasMappedFeatures"
@@ -159,131 +150,43 @@
             :aria-expanded="filtersOpen"
             @click="openFilters"
           >
-            <span class="material-symbols-outlined text-[21px]">tune</span>
-            <span v-if="hiddenFilterCount > 0" class="station-filter-badge">{{ hiddenFilterCount }}</span>
+            <span class="material-symbols-outlined text-[21px]" aria-hidden="true">tune</span>
+            <span v-if="selectedFilters.length > 0" class="ui-filter-count">{{ selectedFilters.length }}</span>
           </button>
         </div>
 
-        <div class="pointer-events-none absolute left-3 top-3 z-10 max-w-[calc(100%-7.5rem)] rounded-xl border border-white/70 bg-white/90 px-3 py-2 shadow-lg shadow-slate-900/10 backdrop-blur sm:left-4 sm:top-4">
-          <p class="text-xs font-bold text-slate-900">{{ stop?.PrimaryName || 'Train station' }}</p>
-          <p class="mt-0.5 text-xs font-semibold text-slate-500">{{ mapSummary }}</p>
+        <div v-if="isFullscreen" class="pointer-events-none absolute top-3 left-3 z-10 max-w-[calc(100%-8.5rem)] rounded-xl bg-(--ui-panel) px-3 py-2 text-xs font-bold wrap-anywhere text-(--ui-text) shadow-lg sm:top-4 sm:left-4">
+          {{ stop?.PrimaryName || 'Stop map' }}
         </div>
-
     </div>
 
-    <div v-if="loading" class="rounded-xl bg-brand-blue/10 px-3 py-3 text-sm text-brand-blue-dark dark:bg-brand-blue/100/10 dark:text-brand-blue-light">
-      <div class="flex items-center gap-2">
-        <span class="material-symbols-outlined animate-spin text-[19px]">progress_activity</span>
-        <span>Loading additional station layout data…</span>
-      </div>
-    </div>
-
-    <div v-else-if="error" class="rounded-xl bg-amber-50 px-3 py-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-100">
-      <div class="flex items-start gap-2">
-        <span class="material-symbols-outlined text-[19px]">warning</span>
-        <div>
-          <p class="font-bold">Additional station data unavailable</p>
-          <p class="mt-1">The stop location is still shown. The OpenStreetMap station layout could not be loaded.</p>
-        </div>
-      </div>
-      <button
-        type="button"
-        class="mt-3 inline-flex min-h-11 items-center rounded-xl bg-amber-100 px-3 text-xs font-bold text-amber-900 transition hover:bg-amber-200"
-        @click="$emit('retry')"
-      >
-        Try again
-      </button>
-    </div>
-
-    <div v-else-if="isTrainStation && osmStop && !hasMappedFeatures" class="rounded-xl bg-slate-50 px-3 py-4 text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-      <div class="flex items-start gap-2">
-        <span class="material-symbols-outlined text-[19px] text-slate-400">map</span>
-        <div>
-          <p class="font-bold text-slate-800 dark:text-slate-100">No mapped station features yet</p>
-          <p class="mt-1">OpenStreetMap does not currently have a usable platform, entrance, or amenity layout for this station.</p>
-        </div>
-      </div>
-    </div>
-
-    <p v-if="isTrainStation" class="text-xs leading-relaxed text-slate-500">
-        Layout data is sourced from OpenStreetMap through Travigo and may be incomplete or out of date.
+    <Notice v-if="error" type="warning" role="alert">
+      The station layout could not be loaded. You can still see the stop location.
+      <button type="button" class="font-bold underline" @click="$emit('retry')">Try again</button>
+    </Notice>
+    <p v-else-if="isTrainStation && osmStop && !hasMappedFeatures" class="ui-body">
+      OpenStreetMap has no station layout for this stop yet.
+    </p>
+    <p v-else-if="hasMappedFeatures" class="text-xs leading-relaxed text-(--ui-muted)">
+      Station details from OpenStreetMap may be incomplete or out of date.
     </p>
 
-      <Modal
-        v-if="hasMappedFeatures"
-        v-model:open="filtersOpen"
-        title="Map filters"
-        subtitle="Choose what appears on the station map."
-        icon="tune"
-        close-label="Close map filters"
-        size="sm"
-        body-class="max-h-[calc(88dvh-9rem)] overflow-y-auto p-4 sm:p-5"
-      >
-        <section>
-          <div class="mb-2 flex items-end justify-between gap-3">
-            <div>
-              <h3 class="text-sm font-bold text-slate-950 dark:text-slate-100">Station features</h3>
-              <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Choose which mapped features are shown.</p>
-            </div>
-            <span v-if="hiddenFilterCount > 0" class="shrink-0 text-xs font-bold text-brand-blue dark:text-brand-blue-light">
-              {{ filterOptions.length - hiddenFilterCount }} selected
-            </span>
-          </div>
-
-          <div class="grid grid-cols-1 gap-2">
-            <button
-              v-for="option in filterOptions"
-              :key="option.id"
-              type="button"
-              class="flex min-h-16 items-center gap-3 rounded-xl border px-3 py-3 text-left text-slate-700 transition dark:text-slate-300"
-              :class="mapFilters[option.id]
-                ? 'border-brand-blue/40 bg-brand-blue/10 text-brand-blue shadow-sm dark:border-brand-blue/40 dark:bg-brand-blue/100/10 dark:text-brand-blue-light'
-                : 'border-slate-200 bg-white hover:border-brand-blue/20 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-brand-blue/40 dark:hover:bg-brand-blue/100/10'"
-              :aria-pressed="mapFilters[option.id]"
-              @click="toggleFilter(option.id)"
-            >
-              <span
-                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
-                :class="mapFilters[option.id] ? 'bg-brand-blue text-white' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'"
-              >
-                <span class="material-symbols-outlined text-[21px]">{{ option.icon }}</span>
-              </span>
-              <span class="min-w-0 flex-1">
-                <span class="block text-sm font-bold leading-tight">{{ option.label }}</span>
-                <span class="mt-0.5 block text-[11px] font-semibold text-slate-500 dark:text-slate-400">{{ option.count }} mapped</span>
-              </span>
-              <span
-                class="material-symbols-outlined shrink-0 text-[20px]"
-                :class="mapFilters[option.id] ? 'text-brand-blue dark:text-brand-blue-light' : 'text-slate-300 dark:text-slate-600'"
-              >
-                {{ mapFilters[option.id] ? 'check_circle' : 'radio_button_unchecked' }}
-              </span>
-            </button>
-          </div>
-        </section>
-
-        <div class="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
-          <button
-            type="button"
-            class="min-h-11 rounded-xl px-3 py-2 text-sm font-bold text-slate-500 transition hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-            @click="setAllFilters(false)"
-          >
-            Clear all
-          </button>
-          <button
-            type="button"
-            class="min-h-11 rounded-xl bg-brand-blue px-4 py-2 text-sm font-bold text-white shadow-lg shadow-brand-blue/20"
-            @click="filtersOpen = false"
-          >
-            Apply filters
-          </button>
-        </div>
-      </Modal>
+    <FilterDialog
+      v-if="hasMappedFeatures"
+      v-model:open="filtersOpen"
+      title="Map filters"
+      subtitle="Choose what appears on the station map."
+      group="Station features"
+      :options="filterOptions"
+      :selected="selectedFilters"
+      @apply="applyFilters"
+    />
   </div>
 </template>
 
 <script>
-import Modal from '@/components/Modal.vue'
+import FilterDialog from '@/components/FilterDialog.vue'
+import Notice from '@/components/Notice.vue'
 
 const AMENITY_TYPES = [
   'Shop',
@@ -319,9 +222,7 @@ const AMENITY_MARKER_GRID = 0.0006
 
 export default {
   name: 'StationMap',
-  components: {
-    Modal
-  },
+  components: { FilterDialog, Notice },
   props: {
     stop: {
       type: Object,
@@ -364,11 +265,6 @@ export default {
   computed: {
     isTrainStation() {
       return (this.stop?.TransportTypes || []).some(transportType => String(transportType).toLowerCase() === 'rail')
-    },
-    mapDescription() {
-      return this.isTrainStation
-        ? 'View this station location, with platforms, entrances and amenities when available.'
-        : 'View this stop location on the map.'
     },
     features() {
       const features = this.osmStop?.Features || this.osmStop?.features || []
@@ -510,15 +406,6 @@ export default {
         }
       })
     },
-    platformCount() {
-      return this.platformMarkerFeatures.length
-    },
-    entranceCount() {
-      return this.visibleEntranceFeatures.length
-    },
-    amenityCount() {
-      return this.visibleAmenityFeatures.length
-    },
     hasMappedFeatures() {
       return this.features.length > 0 && (
         this.platformFeatures.length > 0 ||
@@ -528,27 +415,13 @@ export default {
       )
     },
     mapSummary() {
-      if (!this.isTrainStation) {
-        return 'Stop location'
-      }
-
-      if (this.loading) {
-        return 'Loading station layout…'
-      }
-
-      if (this.error) {
-        return 'Stop location · station layout unavailable'
-      }
-
-      if (!this.osmStop) {
-        return 'Stop location'
-      }
-
-      if (!this.hasMappedFeatures) {
-        return 'Stop location · no mapped layout'
-      }
-
-      return `${this.platformCount} platforms · ${this.entranceCount} entrances · ${this.visibleFeatureCount}/${this.mappedFeatureCount} shown`
+      const platforms = this.platformMarkerFeatures.length
+      const entrances = this.visibleEntranceFeatures.length
+      return [
+        platforms && `${platforms} platform${platforms === 1 ? '' : 's'}`,
+        entrances && `${entrances} entrance${entrances === 1 ? '' : 's'}`,
+        `${this.visibleFeatureCount} of ${this.mappedFeatureCount} features shown`
+      ].filter(Boolean).join(' · ')
     },
     filterOptions() {
       return [
@@ -602,8 +475,8 @@ export default {
         }
       ]
     },
-    hiddenFilterCount() {
-      return this.filterOptions.filter(option => !this.mapFilters[option.id]).length
+    selectedFilters() {
+      return Object.keys(this.mapFilters).filter(id => this.mapFilters[id])
     },
     visibleFeatureCount() {
       return this.filterOptions.reduce((total, option) => {
@@ -729,13 +602,8 @@ export default {
 
       return this.amenityFeatures.filter(feature => this.amenityFilterId(feature) === id).length
     },
-    toggleFilter(id) {
-      this.mapFilters[id] = !this.mapFilters[id]
-    },
-    setAllFilters(value) {
-      Object.keys(this.mapFilters).forEach(id => {
-        this.mapFilters[id] = value
-      })
+    applyFilters(selected) {
+      for (const id of Object.keys(this.mapFilters)) this.mapFilters[id] = selected.includes(id)
     },
     platformLabel(feature, index) {
       return this.featureReference(feature) || this.featureName(feature) || (this.platformFeatures.length === 1 ? 'Platform' : `P${index + 1}`)
@@ -1003,42 +871,16 @@ export default {
   height: 2.75rem;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgb(255 255 255 / 0.8);
+  border: 1px solid var(--ui-border);
   border-radius: 0.9rem;
-  background: rgb(255 255 255 / 0.92);
-  color: #334155;
-  box-shadow: 0 12px 30px rgb(15 23 42 / 0.15);
-  backdrop-filter: blur(12px);
-  transition: background-color 150ms ease, color 150ms ease, transform 150ms ease;
+  background: var(--ui-panel);
+  color: var(--ui-accent);
+  box-shadow: var(--ui-shadow);
+  transition: background-color var(--motion-feedback) ease;
 }
 
 .station-map-action:hover {
-  background: white;
-  color: #1d4ed8;
-  transform: translateY(-1px);
-}
-
-.station-map-action:focus-visible {
-  outline: 3px solid rgb(37 99 235 / 0.35);
-  outline-offset: 2px;
-}
-
-.station-filter-badge {
-  position: absolute;
-  top: -0.3rem;
-  right: -0.3rem;
-  display: inline-flex;
-  min-width: 1.1rem;
-  height: 1.1rem;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid white;
-  border-radius: 999px;
-  background: #db2777;
-  color: white;
-  font-size: 0.65rem;
-  font-weight: 900;
-  line-height: 1;
+  background: var(--ui-subtle);
 }
 
 .station-map :deep(.mapboxgl-ctrl-group) {
@@ -1078,9 +920,6 @@ export default {
   border: 2px solid white;
   border-radius: 999px;
   box-shadow: 0 4px 12px rgb(15 23 42 / 0.3);
-}
-
-.station-feature-marker {
   width: 1.8rem;
   height: 1.8rem;
   color: white;

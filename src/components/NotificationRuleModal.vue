@@ -10,15 +10,8 @@
       @busy="busy = $event" @edit="edit" @removed="removed" />
     <fieldset v-else-if="view === 'form'" ref="form" class="min-w-0 scroll-mt-4 space-y-3 text-sm outline-none" tabindex="-1" :disabled="busy">
       <section v-if="journey">
-        <div role="group" aria-label="Schedule" class="grid grid-cols-2 gap-1 rounded-xl bg-[var(--ui-subtle)] p-1">
-          <button type="button" class="mode" :aria-pressed="once" @click="once = true">
-            <span class="material-symbols-outlined" aria-hidden="true">event</span>
-            {{ subject.runDate ? 'This run' : 'One date' }}
-          </button>
-          <button type="button" class="mode" :aria-pressed="!once" @click="once = false">
-            <span class="material-symbols-outlined" aria-hidden="true">repeat</span>Repeat
-          </button>
-        </div>
+        <TabBar role="group" aria-label="Schedule" :tabs="scheduleTabs" :persist="false"
+          :model-value="once ? 'once' : 'repeat'" @update:model-value="once = $event === 'once'" />
         <label v-if="once && !subject.runDate" class="mt-2 flex flex-wrap items-center justify-between gap-2 font-semibold">
           Journey date
           <input v-model="date" type="date" class="min-h-11 rounded-lg border border-[var(--ui-border)] bg-transparent px-2">
@@ -124,6 +117,7 @@ import { useAuth0 } from '@auth0/auth0-vue'
 import axios from 'axios'
 import API from '@/API'
 import Modal from './Modal.vue'
+import TabBar from './TabBar.vue'
 import NotificationRuleRows from './NotificationRuleRows.vue'
 import NotificationDelivery from './NotificationDelivery.vue'
 import subscriptions from '@/notificationSubscriptions'
@@ -146,6 +140,10 @@ const events = ref([])
 const alerts = ref([])
 const days = ref([])
 const once = ref(false)
+const scheduleTabs = computed(() => [
+  { id: 'once', name: props.subject.runDate ? 'This run' : 'One date', icon: 'event' },
+  { id: 'repeat', name: 'Repeat', icon: 'repeat' }
+])
 const date = ref('')
 const supportsDate = ref(null)
 const selectedStops = ref([])
@@ -323,22 +321,6 @@ async function save() {
 </script>
 
 <style scoped>
-.mode {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: .375rem;
-  min-height: 2.75rem;
-  border-radius: .6rem;
-  font-weight: 700;
-  color: var(--ui-muted);
-}
-.mode span { font-size: 1.15rem; }
-.mode[aria-pressed=true] {
-  color: var(--ui-text);
-  background: var(--ui-panel);
-  box-shadow: var(--ui-shadow);
-}
 .event {
   border: 1px solid var(--ui-border);
   border-radius: .65rem;
@@ -352,5 +334,5 @@ async function save() {
 .choice { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; font-size: .875rem; font-weight: 500; }
 .choice input { width: 1.15rem; height: 1.15rem; accent-color: var(--brand-blue); flex-shrink: 0; }
 .chip { border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: .65rem; padding: 0 .65rem; min-height: 2.5rem; font-size: .825rem; font-weight: 600; }
-.chip[aria-pressed=true] { color: white; background: var(--brand-blue); border-color: var(--brand-blue); }
+.chip[aria-pressed=true] { color: var(--ui-on-primary); background: var(--brand-blue); border-color: var(--brand-blue); }
 </style>

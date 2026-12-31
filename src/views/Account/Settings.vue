@@ -3,40 +3,37 @@
     <PageHeader
       eyebrow="Account"
       title="Settings"
-      subtitle="Manage account preferences and notification devices."
+      subtitle="Manage your fare profile and notification devices."
       icon="settings"
       variant="panel"
     />
 
-    <section class="ui-panel p-4 sm:p-5" aria-labelledby="fare-profile-heading">
+    <p v-if="auth0.isLoading" class="ui-body" role="status">Checking your sign-in…</p>
+    <SignInPrompt v-else-if="!auth0.isAuthenticated" title="Sign in to manage your settings"
+      message="Save your fare discounts and set up notifications on this device." />
+
+    <section v-else class="ui-panel p-4 sm:p-5" aria-labelledby="fare-profile-heading">
       <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 id="fare-profile-heading" class="ui-section-title">Fare profile</h2>
           <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Set your age, the discount cards you hold, and any fare eligibility profiles such as student or senior. The journey planner uses these when it quotes fares.
+            The journey planner uses your age, discount cards and eligibility for concessions to estimate fares.
           </p>
         </div>
         <button
           type="button"
-          class="ui-button-primary"
+          class="ui-button-primary sm:shrink-0"
           :disabled="!fareProfileAccount || !fareProfileReady || loadingFareProfile || savingFareProfile"
           @click="saveFareProfile"
         >
-          <span class="material-symbols-outlined text-[20px]" :class="{ 'animate-spin': savingFareProfile }">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true" :class="{ 'animate-spin': savingFareProfile }">
             {{ savingFareProfile ? 'progress_activity' : 'save' }}
           </span>
-          {{ savingFareProfile ? 'Saving...' : 'Save fare profile' }}
+          {{ savingFareProfile ? 'Saving…' : 'Save fare profile' }}
         </button>
       </div>
 
-      <div
-        v-if="fareProfileAccount === false"
-        class="mt-4 rounded-xl border border-amber-100 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100"
-      >
-        Sign in to save your fare profile.
-      </div>
-
-      <div v-else-if="fareProfileAccount" class="mt-4 grid gap-5 md:grid-cols-[12rem_minmax(0,1fr)]">
+      <div v-if="fareProfileAccount" class="mt-4 grid gap-5 md:grid-cols-[12rem_minmax(0,1fr)]">
         <div>
           <label for="fare-profile-age" class="block text-sm font-bold text-slate-700 dark:text-slate-200">Your age</label>
           <input
@@ -129,7 +126,7 @@
       </p>
     </section>
 
-    <section class="ui-panel p-4 sm:p-5">
+    <section v-if="!auth0.isLoading && auth0.isAuthenticated" class="ui-panel p-4 sm:p-5">
       <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 class="ui-section-title">Notifications</h2>
@@ -140,22 +137,15 @@
 
         <button
           type="button"
-          class="ui-button-primary"
+          class="ui-button-primary sm:shrink-0"
           :disabled="!auth0.isAuthenticated || settingUpNotifications"
           @click.stop.prevent="setupNotifications"
         >
-          <span class="material-symbols-outlined text-[20px]" :class="{ 'animate-spin': settingUpNotifications }">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true" :class="{ 'animate-spin': settingUpNotifications }">
             {{ settingUpNotifications ? 'progress_activity' : 'notifications_active' }}
           </span>
-          {{ settingUpNotifications ? 'Setting up...' : 'Set up notifications' }}
+          {{ settingUpNotifications ? 'Setting up…' : 'Set up notifications' }}
         </button>
-      </div>
-
-      <div
-        v-if="!auth0.isAuthenticated"
-        class="mt-4 rounded-xl border border-amber-100 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100"
-      >
-        Sign in to set up notification devices.
       </div>
 
       <div
@@ -165,7 +155,7 @@
         {{ notificationTargetsError }}
       </div>
 
-      <div v-if="auth0.isAuthenticated" class="mt-4 overflow-hidden rounded-xl border border-slate-100 dark:border-slate-800">
+      <div v-else class="mt-4 overflow-hidden rounded-xl border border-slate-100 dark:border-slate-800">
         <div
           v-if="loadingNotificationTargets"
           class="flex items-center gap-3 px-4 py-4 text-sm font-bold text-slate-500 dark:text-slate-400"
@@ -203,7 +193,7 @@
               :aria-label="`Remove ${notificationTargetName(target)}`"
               @click="openDeleteNotificationTargetConfirm(target)"
             >
-              <span class="material-symbols-outlined text-[20px]" :class="{ 'animate-spin': deletingNotificationKey === notificationTargetKey(target) }">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true" :class="{ 'animate-spin': deletingNotificationKey === notificationTargetKey(target) }">
                 {{ deletingNotificationKey === notificationTargetKey(target) ? 'progress_activity' : 'delete' }}
               </span>
             </button>
@@ -223,27 +213,27 @@
       body-class="space-y-4 p-4 sm:p-5"
       @close="closeDeleteNotificationTargetConfirm"
     >
-              <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                <button
-                  type="button"
-                  class="inline-flex h-11 items-center justify-center rounded-xl bg-slate-100 px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-                  :disabled="deletingNotificationKey !== ''"
-                  @click="closeDeleteNotificationTargetConfirm"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  class="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-red-600 px-4 text-sm font-bold text-white shadow-lg shadow-red-600/20 transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-70"
-                  :disabled="deletingNotificationKey !== ''"
-                  @click="confirmDeleteNotificationTarget"
-                >
-                  <span class="material-symbols-outlined text-[20px]" :class="{ 'animate-spin': deletingNotificationKey !== '' }">
-                    {{ deletingNotificationKey !== '' ? 'progress_activity' : 'delete' }}
-                  </span>
-                  {{ deletingNotificationKey !== '' ? 'Removing...' : 'Remove device' }}
-                </button>
-              </div>
+      <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <button
+          type="button"
+          class="ui-button-secondary"
+          :disabled="deletingNotificationKey !== ''"
+          @click="closeDeleteNotificationTargetConfirm"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="ui-button-danger"
+          :disabled="deletingNotificationKey !== ''"
+          @click="confirmDeleteNotificationTarget"
+        >
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true" :class="{ 'animate-spin': deletingNotificationKey !== '' }">
+            {{ deletingNotificationKey !== '' ? 'progress_activity' : 'delete' }}
+          </span>
+          {{ deletingNotificationKey !== '' ? 'Removing…' : 'Remove device' }}
+        </button>
+      </div>
     </Modal>
   </div>
 </template>
@@ -255,13 +245,15 @@ import API from '@/API'
 import { getApiAccessToken } from '@/auth'
 import notify from '@/notify'
 import Modal from '@/components/Modal.vue'
+import SignInPrompt from '@/components/SignInPrompt.vue'
 import PageHeader from '@/components/PageHeader.vue'
 
 export default {
   name: 'AccountSettings',
   components: {
     Modal,
-    PageHeader
+    PageHeader,
+    SignInPrompt
   },
   data() {
     return {
@@ -299,8 +291,12 @@ export default {
     }
   },
   watch: {
-    fareProfileAccount() {
-      this.loadFareProfile()
+    fareProfileAccount: {
+      immediate: true,
+      handler() {
+        this.loadFareProfile()
+        this.getNotificationTargets()
+      }
     }
   },
   methods: {
@@ -549,10 +545,6 @@ export default {
 
       return 'notifications'
     }
-  },
-  mounted() {
-    this.getNotificationTargets()
-    this.loadFareProfile()
   },
   beforeUnmount() {
     this.fareProfileController?.abort()

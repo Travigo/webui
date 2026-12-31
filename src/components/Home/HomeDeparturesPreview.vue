@@ -1,6 +1,6 @@
 <template>
   <section v-if="active" class="ui-panel overflow-clip" aria-labelledby="home-next-departures">
-    <HomePanelHeader heading-id="home-next-departures" title="Next departures">
+    <HomePanelHeader heading-id="home-next-departures" title="Departures" icon="departure_board">
       <slot name="actions" :loading="loading" />
     </HomePanelHeader>
     <slot name="location-status" />
@@ -50,10 +50,10 @@
             </div>
           </component>
         </div>
-        <p v-else-if="loading" class="ui-body px-3 pb-3 sm:px-5" role="status">Checking the remaining stops…</p>
-        <p v-else-if="!online" class="ui-body px-3 pb-3 sm:px-5" role="status">Connect to see departures.</p>
-        <p v-else-if="!failures" class="ui-body px-3 pb-3 sm:px-5" role="status">No departures in the next hour.</p>
-        <Notice v-if="!loading && online && failures === requestStops.length" type="warning" role="status" class="mx-3 mb-3 sm:mx-5">
+        <p v-else-if="loading" class="ui-body p-3 sm:px-5" role="status">Checking the remaining stops…</p>
+        <p v-else-if="!online" class="ui-body p-3 sm:px-5" role="status">Connect to see departures.</p>
+        <p v-else-if="!failures" class="ui-body p-3 sm:px-5" role="status">No departures in the next hour.</p>
+        <Notice v-if="!loading && online && failures === requestStops.length" type="warning" role="status" class="m-3 sm:mx-5">
           Departures are unavailable right now. Try refreshing.
         </Notice>
         <p v-else-if="!loading && online && failures" class="ui-body border-t border-(--ui-divider) px-3 py-2 sm:px-5" role="status">

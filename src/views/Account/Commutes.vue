@@ -3,58 +3,29 @@
     <PageHeader
       eyebrow="Account"
       title="Commutes"
-      subtitle="Save the regular journeys you rely on and when you usually travel."
+      :subtitle="commutes.length ? `${commutes.length} saved ${commutes.length === 1 ? 'route' : 'routes'}` : 'Save your regular routes and travel times.'"
       icon="commute"
       variant="panel"
     >
-      <template v-if="auth0.isAuthenticated" #actions>
+      <template v-if="auth0.isAuthenticated && commutes.length" #actions>
         <button
           type="button"
           aria-label="Add commute"
-          class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-blue px-3 text-sm font-bold text-white shadow-lg shadow-brand-blue/20 transition hover:bg-brand-blue-dark sm:px-4"
+          class="ui-button-primary max-sm:w-11"
           @click="openNewCommute"
         >
-          <span class="material-symbols-outlined text-[20px]">add</span>
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
           <span class="hidden sm:inline">Add commute</span>
         </button>
       </template>
     </PageHeader>
 
-    <section v-if="auth0.isLoading" class="grid gap-3 lg:grid-cols-2" aria-label="Loading commutes">
-      <div v-for="index in 2" :key="index" class="ui-panel h-56 animate-pulse p-4 sm:p-5">
-        <div class="flex items-center gap-3">
-          <div class="h-11 w-11 rounded-xl bg-slate-100 dark:bg-slate-800"></div>
-          <div class="flex-1">
-            <div class="h-3 w-20 rounded bg-slate-100 dark:bg-slate-800"></div>
-            <div class="mt-2 h-4 w-2/5 rounded bg-slate-100 dark:bg-slate-800"></div>
-          </div>
-        </div>
-        <div class="mt-4 h-24 rounded-xl bg-slate-50 dark:bg-slate-950"></div>
-      </div>
-    </section>
-
-    <section v-else-if="!auth0.isAuthenticated" class="ui-panel border-dashed px-5 py-10 text-center">
-      <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-brand-blue/10 text-brand-blue dark:bg-brand-blue/100/10 dark:text-brand-blue-light">
-        <span class="material-symbols-outlined text-[25px]">lock</span>
-      </span>
-      <h2 class="ui-section-title mt-3">Sign in to save a commute</h2>
-      <p class="mx-auto mt-1 max-w-md text-sm font-medium text-slate-500 dark:text-slate-400">
-        Your regular routes and travel times stay private to your Travigo account.
-      </p>
-    </section>
+    <SignInPrompt v-if="!auth0.isLoading && !auth0.isAuthenticated"
+      title="Sign in to save a commute" message="Your regular routes and travel times stay private to your account." />
 
     <template v-else>
-      <section class="space-y-3" aria-labelledby="commutes-heading">
-        <div class="flex items-end justify-between gap-3 px-1">
-          <div>
-            <h2 id="commutes-heading" class="ui-section-title">Your commutes</h2>
-            <p v-if="!loading && !loadError && commutes.length > 0" class="ui-meta mt-0.5">
-              {{ commutes.length }} saved {{ commutes.length === 1 ? 'route' : 'routes' }}
-            </p>
-          </div>
-        </div>
-
-        <div v-if="loading" class="grid gap-3 lg:grid-cols-2" aria-label="Loading saved commutes">
+      <section class="space-y-3" aria-label="Your commutes">
+        <div v-if="auth0.isLoading || loading" class="grid gap-3 lg:grid-cols-2" role="status" aria-label="Loading commutes">
           <div v-for="index in 2" :key="index" class="ui-panel h-56 animate-pulse p-4 sm:p-5">
             <div class="flex items-center gap-3">
               <div class="h-11 w-11 rounded-xl bg-slate-100 dark:bg-slate-800"></div>
@@ -67,48 +38,30 @@
           </div>
         </div>
 
-        <div v-else-if="loadError" class="ui-panel border-red-200 bg-red-50 p-4 dark:border-red-500/30 dark:bg-red-500/10 sm:p-5" role="alert">
-          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div class="flex items-start gap-3">
-              <span class="material-symbols-outlined mt-0.5 text-[22px] text-red-600 dark:text-red-300">error</span>
-              <div>
-                <h3 class="text-sm font-bold text-red-900 dark:text-red-100">Commutes could not be loaded</h3>
-                <p class="mt-0.5 text-sm font-medium text-red-700 dark:text-red-200">Check your connection and try again.</p>
-              </div>
-            </div>
-            <button type="button" class="ui-button-secondary shrink-0" @click="load">
-              <span class="material-symbols-outlined text-[19px]">refresh</span>
-              Try again
-            </button>
-          </div>
-        </div>
+        <Notice v-else-if="loadError" type="error" role="alert">
+          Couldn’t load commutes. <button type="button" class="font-bold underline" @click="load">Try again</button>
+        </Notice>
 
-        <div v-else-if="commutes.length === 0" class="ui-panel border-dashed px-5 py-10 text-center">
-          <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300">
-            <span class="material-symbols-outlined text-[25px]">route</span>
-          </span>
-          <h3 class="ui-section-title mt-3">No commutes yet</h3>
-          <p class="mx-auto mt-1 max-w-md text-sm font-medium text-slate-500 dark:text-slate-400">
-            Add a regular route once, then Travigo can use it to keep your everyday travel organised.
-          </p>
-          <button type="button" class="ui-button-primary mt-4" @click="openNewCommute">
-            <span class="material-symbols-outlined text-[20px]">add</span>
+        <EmptyState v-else-if="!commutes.length" class="ui-panel" icon="route" title="No commutes yet"
+          message="Choose where you travel, which days you go and when you need to arrive.">
+          <button type="button" class="ui-button-primary" @click="openNewCommute">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
             Add your first commute
           </button>
-        </div>
+        </EmptyState>
 
         <div v-else class="grid gap-3 lg:grid-cols-2">
           <article v-for="commute in commutes" :key="commute.id" class="ui-panel flex flex-col p-4 sm:p-5">
             <div class="flex min-w-0 items-start gap-3">
               <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-blue/10 text-brand-blue dark:bg-brand-blue/100/10 dark:text-brand-blue-light">
-                <span class="material-symbols-outlined text-[23px]">commute</span>
+                <span class="material-symbols-outlined text-[23px]" aria-hidden="true">commute</span>
               </span>
 
               <div class="min-w-0 flex-1">
                 <p class="ui-eyebrow">{{ travelDaysSummary(commute.daysOfWeek) }}</p>
-                <h3 class="mt-1 truncate text-base font-bold leading-snug text-slate-950 dark:text-slate-100">
+                <h2 class="ui-section-title mt-1 wrap-anywhere">
                   {{ commute.name }}
-                </h3>
+                </h2>
               </div>
 
               <div class="flex shrink-0 items-center gap-1">
@@ -118,7 +71,7 @@
                   :aria-label="`Edit ${commute.name}`"
                   @click="edit(commute)"
                 >
-                  <span class="material-symbols-outlined text-[18px]">edit</span>
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">edit</span>
                   <span class="hidden sm:inline">Edit</span>
                 </button>
                 <button
@@ -127,7 +80,7 @@
                   :aria-label="`Delete ${commute.name}`"
                   @click="openDeleteCommute(commute)"
                 >
-                  <span class="material-symbols-outlined text-[19px]">delete</span>
+                  <span class="material-symbols-outlined text-[19px]" aria-hidden="true">delete</span>
                 </button>
               </div>
             </div>
@@ -152,14 +105,14 @@
             <div class="mt-4 grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800">
               <div class="pr-3">
                 <p class="flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400">
-                  <span class="material-symbols-outlined text-[17px]">login</span>
+                  <span class="material-symbols-outlined text-[17px]" aria-hidden="true">login</span>
                   Outward
                 </p>
                 <p class="mt-1 text-sm font-bold text-slate-950 dark:text-slate-100">Arrive by {{ commute.arrivalAtDestinationTime || '—' }}</p>
               </div>
               <div class="pl-3">
                 <p class="flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400">
-                  <span class="material-symbols-outlined text-[17px]">logout</span>
+                  <span class="material-symbols-outlined text-[17px]" aria-hidden="true">logout</span>
                   Return
                 </p>
                 <p class="mt-1 text-sm font-bold text-slate-950 dark:text-slate-100">Leave after {{ commute.returnDepartureTime || '—' }}</p>
@@ -204,7 +157,7 @@
               :disabled="!form.originRef || !form.destinationRef"
               @click="swapStops"
             >
-              <span class="material-symbols-outlined text-[18px]">swap_vert</span>
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">swap_vert</span>
               Swap
             </button>
           </div>
@@ -242,7 +195,7 @@
           </div>
 
           <p v-if="sameStopSelected" class="mt-2 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900 dark:bg-amber-500/10 dark:text-amber-100" role="alert">
-            <span class="material-symbols-outlined text-[19px]">error</span>
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">error</span>
             Choose two different stops for this commute.
           </p>
         </section>
@@ -255,7 +208,7 @@
           <div class="mt-3 grid gap-3 sm:grid-cols-2">
             <label class="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-950">
               <span class="flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300">
-                <span class="material-symbols-outlined text-[18px] text-brand-blue dark:text-brand-blue-light">login</span>
+                <span class="material-symbols-outlined text-[18px] text-brand-blue dark:text-brand-blue-light" aria-hidden="true">login</span>
                 Arrive at destination by
               </span>
               <input
@@ -267,7 +220,7 @@
             </label>
             <label class="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-950">
               <span class="flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300">
-                <span class="material-symbols-outlined text-[18px] text-brand-pink">logout</span>
+                <span class="material-symbols-outlined text-[18px] text-brand-pink" aria-hidden="true">logout</span>
                 Leave destination after
               </span>
               <input
@@ -315,7 +268,7 @@
         <div class="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 dark:border-slate-800 sm:flex-row sm:justify-end">
           <button type="button" class="ui-button-secondary" :disabled="saving" @click="closeEditor">Cancel</button>
           <button type="submit" class="ui-button-primary" :disabled="saving || !ready">
-            <span class="material-symbols-outlined text-[20px]" :class="{ 'animate-spin': saving }">{{ saving ? 'progress_activity' : 'check' }}</span>
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true" :class="{ 'animate-spin': saving }">{{ saving ? 'progress_activity' : 'check' }}</span>
             {{ saving ? 'Saving…' : editing ? 'Save changes' : 'Add commute' }}
           </button>
         </div>
@@ -342,7 +295,7 @@
       <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <button type="button" class="ui-button-secondary" :disabled="deleting" @click="closeDeleteCommute">Cancel</button>
         <button type="button" class="ui-button-danger" :disabled="deleting" @click="confirmDeleteCommute">
-          <span class="material-symbols-outlined text-[20px]" :class="{ 'animate-spin': deleting }">{{ deleting ? 'progress_activity' : 'delete' }}</span>
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true" :class="{ 'animate-spin': deleting }">{{ deleting ? 'progress_activity' : 'delete' }}</span>
           {{ deleting ? 'Deleting…' : 'Delete commute' }}
         </button>
       </div>
@@ -353,6 +306,9 @@
 <script>
 import { useAuth0 } from '@auth0/auth0-vue'
 import Modal from '@/components/Modal.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import Notice from '@/components/Notice.vue'
+import SignInPrompt from '@/components/SignInPrompt.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import SearchBar from '@/components/SearchBar.vue'
 import commutes from '@/commutes'
@@ -371,7 +327,7 @@ const newForm = () => ({
 
 export default {
   name: 'AccountCommutes',
-  components: { Modal, PageHeader, SearchBar },
+  components: { EmptyState, Modal, Notice, PageHeader, SearchBar, SignInPrompt },
   data: () => ({
     auth0: useAuth0(),
     commutes: [],

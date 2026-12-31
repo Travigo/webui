@@ -1,7 +1,7 @@
 <template>
   <router-link
     :to="stopRoute"
-    class="grid grid-cols-[3.25rem_minmax(0,1fr)] items-center gap-3 px-4 py-3 sm:grid-cols-[5rem_minmax(0,1fr)] sm:gap-4 sm:px-5 sm:py-4"
+    class="group grid grid-cols-[3.25rem_minmax(0,1fr)] transition-colors duration-(--motion-feedback) hover:bg-(--ui-subtle) items-center gap-3 px-4 py-3 sm:grid-cols-[5rem_minmax(0,1fr)] sm:gap-4 sm:px-5 sm:py-4"
     :class="{
       'border-b border-slate-200 last:border-b-0 dark:border-slate-800': bordered,
       'min-h-11 max-sm:grid-cols-[2.75rem_minmax(0,1fr)] max-sm:gap-2.5 max-sm:px-3 max-sm:py-2': compact
@@ -52,7 +52,7 @@
         </div>
 
         <div class="flex shrink-0 self-center items-center justify-end gap-1 text-right">
-          <span class="material-symbols-outlined text-2xl text-slate-400 sm:text-3xl" :class="{'max-sm:text-xl': compact}" aria-hidden="true">chevron_right</span>
+          <span class="material-symbols-outlined text-xl text-(--ui-muted) transition-transform duration-(--motion-feedback) motion-safe:group-hover:translate-x-0.5 sm:text-2xl" aria-hidden="true">chevron_right</span>
         </div>
       </div>
     </div>

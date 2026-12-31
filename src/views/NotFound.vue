@@ -1,9 +1,9 @@
 <template>
-  <div class="pb-16 pt-3 sm:pb-20 sm:pt-4">
+  <div class="ui-page">
     <ErrorState
       icon="travel_explore"
       title="Page not found"
-      message="This page is not available. Return home to continue searching stops, journeys, and transport data."
+      message="This link may be out of date. You can search for a stop or station from the home page."
       :action-to="{ name: 'home' }"
     />
   </div>

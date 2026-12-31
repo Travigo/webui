@@ -1,21 +1,14 @@
 <script setup>
 import PageHeader from '@/components/PageHeader.vue'
-import Panel from '@/components/Panel.vue'
 </script>
 
 <template>
-  <div class="ui-page ui-page-stack">
-    <PageHeader
-      title="Contact us"
-      subtitle="Get in touch about Travigo."
-      icon="mail"
-      variant="panel"
-    />
-
-    <Panel padded>
-      You can contact me by email at <a href="mailto:aaron@travigo.app" class="underline text-brand-blue hover:text-brand-blue-dark visited:text-purple-600">
+  <div class="ui-page">
+    <PageHeader title="Contact" subtitle="Questions or feedback about Travigo? Get in touch by email." icon="mail">
+      <a href="mailto:aaron@travigo.app" class="ui-button-secondary">
         aaron@travigo.app
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">open_in_new</span>
       </a>
-    </Panel>
+    </PageHeader>
   </div>
 </template>

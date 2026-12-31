@@ -1,251 +1,156 @@
 <template>
   <div class="ui-page ui-page-stack">
-    <PageHeader
-      eyebrow="Supported data"
-      title="Datasources"
-      subtitle="Transport providers, datasets, coverage, and object types currently available in Travigo."
-      icon="database"
-    />
+    <PageHeader title="Data sources" subtitle="Explore Travigo’s coverage by provider and region." icon="database" />
 
-    <LoadingState
-      v-if="loading"
-      title="Loading supported data"
-      subtitle="Fetching providers, datasets, and coverage."
-    />
-
-    <ErrorState
-      v-else-if="error"
-      title="Supported data unavailable"
-      :message="error"
-      retry
-      @retry="getData"
-    />
-
+    <LoadingState v-if="loading" title="Loading data sources" compact bare :show-tabs="false" />
     <template v-else>
-      <section class="grid gap-3 sm:grid-cols-4">
+      <Notice v-if="!stats || !datasources" :type="stats || datasources ? 'warning' : 'error'" role="alert">
+        <template v-if="!stats && !datasources">Data sources could not be loaded.</template>
+        <template v-else-if="!stats">Coverage figures are unavailable. You can still browse providers.</template>
+        <template v-else>The provider list could not be loaded.</template>
+        <button type="button" class="ml-1 font-bold underline" @click="getData">Try again</button>
+      </Notice>
+
+      <section v-if="datasources" class="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div
           v-for="summary in summaryCards"
           v-bind:key="summary.label"
-          class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-4"
+          class="ui-panel p-3 sm:p-4"
         >
           <div class="flex items-center gap-2">
-            <span :class="summary.iconClass" class="material-symbols-outlined text-[22px]">{{ summary.icon }}</span>
-            <span class="text-lg font-bold text-slate-950 dark:text-slate-100">{{ summary.value }}</span>
+            <span :class="summary.iconClass" class="material-symbols-outlined text-[22px]" aria-hidden="true">{{ summary.icon }}</span>
+            <span class="text-xl font-bold tabular-nums">{{ summary.value }}</span>
           </div>
           <p class="mt-1 text-sm font-medium text-slate-500 dark:text-slate-400">{{ summary.label }}</p>
         </div>
       </section>
 
-      <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <section v-if="stats" class="ui-panel overflow-clip">
         <div class="border-b border-slate-100 px-4 py-3 dark:border-slate-800 sm:px-5">
-          <h2 class="text-sm font-bold text-slate-950 dark:text-slate-100">Available data</h2>
-          <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Object types currently indexed by Travigo.</p>
+          <h2 class="ui-section-title">Available data</h2>
         </div>
 
         <div class="divide-y divide-slate-100 dark:divide-slate-800">
           <article
             v-for="item in dataTypeRows"
             v-bind:key="item.key"
-            class="flex items-center gap-3 px-4 py-3 sm:px-5"
+            class="relative grid grid-cols-[auto_minmax(0,1fr)_auto_1.125rem] items-center gap-2 px-3 py-3 sm:grid-cols-[auto_minmax(0,1fr)_auto_5.5rem] sm:gap-3 sm:px-5"
+            :class="{ 'hover:bg-(--ui-subtle)': item.route }"
           >
-            <span :class="item.iconClass" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
-              <span class="material-symbols-outlined text-[22px]">{{ item.icon }}</span>
+            <span :class="item.iconClass" class="flex size-9 items-center justify-center rounded-xl sm:size-10" aria-hidden="true">
+              <span class="material-symbols-outlined text-[20px] sm:text-[22px]">{{ item.icon }}</span>
             </span>
-            <div class="min-w-0 flex-1">
-              <h3 class="truncate text-sm font-bold text-slate-950 dark:text-slate-100 sm:text-base">{{ item.label }}</h3>
+            <div>
+              <h3 class="ui-row-title">{{ item.label }}</h3>
               <p class="mt-0.5 text-xs font-medium text-slate-500 dark:text-slate-400 sm:text-sm">{{ item.description }}</p>
             </div>
-            <span class="shrink-0 text-sm font-bold text-slate-950 dark:text-slate-100">{{ item.count }}</span>
+            <span class="text-sm font-bold tabular-nums">{{ item.count }}</span>
             <router-link
               v-if="item.route"
               :to="item.route"
-              class="hidden h-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 px-3 text-xs font-bold text-brand-blue transition hover:bg-brand-blue/10 dark:bg-slate-800 dark:text-brand-blue-light dark:hover:bg-brand-blue/100/10 sm:inline-flex"
+              class="inline-flex min-h-11 items-center justify-center rounded-xl text-xs font-bold text-(--ui-accent) after:absolute after:inset-0"
+              :aria-label="`Browse ${item.label.toLowerCase()}`"
             >
-              Browse
+              <span class="hidden sm:inline">Browse</span>
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_right</span>
             </router-link>
           </article>
         </div>
       </section>
 
-      <section class="grid gap-4 lg:grid-cols-2">
-        <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:col-span-2">
-          <div class="border-b border-slate-100 px-4 py-3 dark:border-slate-800 sm:px-5">
-            <div class="flex items-start gap-3">
-              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                <span class="material-symbols-outlined text-[21px]">public</span>
-              </span>
-              <div class="min-w-0 flex-1">
-                <h2 class="text-sm font-bold text-slate-950 dark:text-slate-100">Coverage and datasources</h2>
-                <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Browse datasource records grouped by region. Select one to open the provider detail view.</p>
-              </div>
-            </div>
-          </div>
-
-          <div v-if="datasourceRegionGroups.length > 0" class="divide-y divide-slate-100 dark:divide-slate-800">
-            <section
-              v-for="group in datasourceRegionGroups"
-              v-bind:key="group.region"
-              class="px-4 py-3 sm:px-5"
-            >
-              <div class="mb-2 flex items-center justify-between gap-3">
-                <h3 class="min-w-0 truncate text-sm font-bold text-slate-950 dark:text-slate-100">{{ group.region }}</h3>
-                <span class="shrink-0 text-xs font-bold text-slate-500 dark:text-slate-400">
-                  {{ group.datasources.length }} datasource{{ group.datasources.length === 1 ? '' : 's' }}
-                </span>
-              </div>
-
-              <div class="grid gap-2 md:grid-cols-2">
-                <router-link
-                  v-for="datasource in visibleDatasources(group)"
-                  v-bind:key="datasource.key"
-                  :to="datasource.route"
-                  class="flex min-w-0 items-center gap-3 rounded-xl bg-slate-50 px-3 py-2.5 text-sm transition hover:bg-brand-blue/10 dark:bg-slate-950/70 dark:hover:bg-brand-blue/100/10"
-                >
-                  <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-brand-blue shadow-sm dark:bg-slate-900 dark:text-brand-blue-light">
-                    <span class="material-symbols-outlined text-[20px]">database</span>
-                  </span>
-                  <span class="min-w-0 flex-1">
-                    <span class="block truncate font-bold text-slate-700 dark:text-slate-200">{{ datasource.providerName }}</span>
-                    <span class="mt-0.5 block truncate text-xs font-medium text-slate-500 dark:text-slate-400">{{ datasource.datasetName }}</span>
-                  </span>
-                  <span class="material-symbols-outlined shrink-0 text-[19px] text-slate-400">chevron_right</span>
-                </router-link>
-              </div>
-
-              <button
-                v-if="group.datasources.length > datasourcePreviewLimit"
-                type="button"
-                class="mt-2 inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-sm font-bold text-brand-blue transition hover:bg-brand-blue/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue dark:text-brand-blue-light dark:hover:bg-brand-blue/100/10"
-                :aria-expanded="isDatasourceGroupExpanded(group)"
-                @click="toggleDatasourceGroup(group)"
-              >
-                <span>{{ isDatasourceGroupExpanded(group) ? 'Show fewer' : `Show all ${group.datasources.length} datasources` }}</span>
-                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">{{ isDatasourceGroupExpanded(group) ? 'expand_less' : 'expand_more' }}</span>
-              </button>
-            </section>
-          </div>
-
-          <div v-else class="px-4 py-4 text-sm font-medium text-slate-500 dark:text-slate-400 sm:px-5">
-            Datasource records are not available yet.
-          </div>
-        </section>
-
-        <DataBreakdown
-          title="Datasets"
-          subtitle="Datasets contributing records to Travigo."
-          icon="dataset"
-          :items="datasetItems"
-          empty-message="Dataset breakdown is not available yet."
-        />
-      </section>
-
-      <section class="grid gap-4 lg:grid-cols-2">
-        <DataBreakdown
-          title="Transport types"
-          subtitle="Modes found across currently indexed services and stops."
-          icon="commute"
-          :items="transportTypeItems"
-          empty-message="Transport type breakdown is not available yet."
-        />
-      </section>
-
-      <section class="rounded-xl border border-brand-blue/20 bg-brand-blue/10 p-4 shadow-sm dark:border-brand-blue/20 dark:bg-brand-blue/100/10 sm:p-5">
-        <div class="flex items-start gap-3">
-          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-brand-blue shadow-sm dark:bg-slate-900 dark:text-brand-blue-light">
-            <span class="material-symbols-outlined text-[23px]">info</span>
-          </span>
-          <div>
-            <h2 class="text-base font-bold text-slate-950 dark:text-slate-100 sm:text-lg">Provider detail pages</h2>
-            <p class="mt-1 text-sm font-medium text-slate-600 dark:text-slate-300">
-              Provider pages show dataset formats and supported object types. They are linked from data attribution sections on stops, journeys, services, and operators.
-            </p>
-          </div>
+      <section v-if="datasources" class="ui-panel overflow-clip">
+        <div class="space-y-3 border-b border-(--ui-divider) px-4 py-3 sm:px-5">
+          <h2 class="ui-section-title">Providers by region</h2>
+          <ListFilter v-model="query" label="Search providers and regions" placeholder="Provider or region" />
         </div>
+
+        <div v-if="filteredGroups.length" class="divide-y divide-slate-100 dark:divide-slate-800">
+          <section
+            v-for="group in filteredGroups"
+            v-bind:key="group.region"
+            class="px-4 py-3 sm:px-5"
+          >
+            <div class="mb-2 flex items-center justify-between gap-3">
+              <h3 class="min-w-0 truncate text-sm font-bold text-slate-950 dark:text-slate-100">{{ group.region }}</h3>
+              <span class="shrink-0 text-xs font-bold text-slate-500 dark:text-slate-400">
+                {{ group.datasources.length }} provider{{ group.datasources.length === 1 ? '' : 's' }}
+              </span>
+            </div>
+
+            <div class="grid gap-2 md:grid-cols-2">
+              <router-link
+                v-for="datasource in visibleDatasources(group)"
+                v-bind:key="datasource.key"
+                :to="datasource.route"
+                class="flex min-w-0 items-center gap-3 rounded-xl bg-slate-50 px-3 py-2.5 text-sm transition hover:bg-brand-blue/10 dark:bg-slate-950/70 dark:hover:bg-brand-blue/100/10"
+              >
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-brand-blue shadow-sm dark:bg-slate-900 dark:text-brand-blue-light">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">database</span>
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span class="block font-semibold text-(--ui-text) wrap-anywhere">{{ datasource.providerName }}</span>
+                  <span class="mt-0.5 block truncate text-xs font-medium text-slate-500 dark:text-slate-400">{{ datasource.datasetName }}</span>
+                </span>
+                <span class="material-symbols-outlined shrink-0 text-[19px] text-(--ui-muted)" aria-hidden="true">chevron_right</span>
+              </router-link>
+            </div>
+
+            <button
+              v-if="group.datasources.length > datasourcePreviewLimit"
+              type="button"
+              class="mt-2 inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-sm font-bold text-brand-blue transition hover:bg-brand-blue/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue dark:text-brand-blue-light dark:hover:bg-brand-blue/100/10"
+              :aria-expanded="isDatasourceGroupExpanded(group)"
+              @click="toggleDatasourceGroup(group)"
+            >
+              <span>{{ isDatasourceGroupExpanded(group) ? 'Show fewer' : `Show all ${group.datasources.length} providers` }}</span>
+              <span class="material-symbols-outlined text-[20px] transition-transform duration-(--motion-sheet)" :class="{ 'rotate-180': isDatasourceGroupExpanded(group) }" aria-hidden="true">expand_more</span>
+            </button>
+          </section>
+        </div>
+
+        <p v-else class="ui-body p-4 text-center" role="status">
+          {{ query.trim() ? 'No matching providers or regions.' : 'No providers are available yet.' }}
+        </p>
+      </section>
+
+      <section v-if="stats" class="grid items-start gap-4 lg:grid-cols-2">
+        <Panel v-for="group in breakdowns" :key="group.title" :title="group.title" :subtitle="group.subtitle" :icon="group.icon">
+          <dl v-if="group.items.length" class="divide-y divide-(--ui-divider)">
+            <div v-for="item in group.items" :key="item.name" class="flex items-center justify-between gap-3 px-4 py-2.5 text-sm sm:px-5">
+              <dt class="min-w-0 font-medium wrap-anywhere">{{ item.name }}</dt>
+              <dd class="shrink-0 font-bold tabular-nums">{{ item.countLabel }}</dd>
+            </div>
+          </dl>
+          <p v-else class="ui-body p-4">No figures available.</p>
+        </Panel>
       </section>
     </template>
   </div>
 </template>
 
 <script>
-import ErrorState from '@/components/ErrorState.vue'
+import ListFilter from '@/components/ListFilter.vue'
+import Notice from '@/components/Notice.vue'
+import Panel from '@/components/Panel.vue'
 import LoadingState from '@/components/LoadingState.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import axios from 'axios'
 import API from '@/API'
 import Pretty from '@/pretty'
 
-const DataBreakdown = {
-  name: 'DataBreakdown',
-  props: {
-    title: {
-      type: String,
-      required: true
-    },
-    subtitle: {
-      type: String,
-      required: true
-    },
-    icon: {
-      type: String,
-      required: true
-    },
-    items: {
-      type: Array,
-      default: () => []
-    },
-    emptyMessage: {
-      type: String,
-      required: true
-    }
-  },
-  template: `
-    <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <div class="flex items-start gap-3 border-b border-slate-100 px-4 py-3 dark:border-slate-800 sm:px-5">
-        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-          <span class="material-symbols-outlined text-[21px]">{{ icon }}</span>
-        </span>
-        <div class="min-w-0">
-          <h2 class="text-sm font-bold text-slate-950 dark:text-slate-100">{{ title }}</h2>
-          <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{{ subtitle }}</p>
-        </div>
-      </div>
-
-      <div v-if="items.length > 0" class="divide-y divide-slate-100 dark:divide-slate-800">
-        <div
-          v-for="item in items"
-          v-bind:key="item.name"
-          class="flex items-center justify-between gap-3 px-4 py-2.5 text-sm sm:px-5"
-        >
-          <span class="min-w-0 truncate font-bold text-slate-700 dark:text-slate-200">{{ item.name }}</span>
-          <span class="shrink-0 font-bold text-slate-950 dark:text-slate-100">{{ item.countLabel }}</span>
-        </div>
-      </div>
-
-      <div v-else class="px-4 py-4 text-sm font-medium text-slate-500 dark:text-slate-400 sm:px-5">
-        {{ emptyMessage }}
-      </div>
-    </section>
-  `
-}
-
 export default {
   name: 'DatasourcesHome',
-  components: {
-    ErrorState,
-    LoadingState,
-    PageHeader,
-    DataBreakdown
-  },
+  components: { ListFilter, LoadingState, Notice, PageHeader, Panel },
   data() {
-      return {
-        pretty: Pretty,
-        stats: undefined,
-        datasources: [],
-        expandedDatasourceRegions: [],
-        datasourcePreviewLimit: 6,
-        loading: true,
-        error: ''
-      }
+    return {
+      pretty: Pretty,
+      stats: null,
+      datasources: null,
+      query: '',
+      expandedDatasourceRegions: [],
+      datasourcePreviewLimit: 6,
+      loading: true
+    }
   },
   computed: {
     statsByType() {
@@ -278,7 +183,7 @@ export default {
         },
         {
           label: 'Transport types',
-          value: this.formatNumber(this.allTransportTypeItems.length, '0'),
+          value: this.stats ? this.allTransportTypeItems.length : '—',
           icon: 'commute',
           iconClass: 'text-amber-600'
         }
@@ -289,7 +194,7 @@ export default {
         {
           key: 'stops',
           label: 'Stops and stations',
-          description: 'Known places where passengers can board or leave services.',
+          description: 'Places to board or leave a service.',
           count: this.formatNumber(this.statsByType.stops.total, '--'),
           icon: 'location_on',
           iconClass: 'bg-green-50 text-green-600 dark:bg-green-500/10 dark:text-green-200',
@@ -298,7 +203,7 @@ export default {
         {
           key: 'services',
           label: 'Services and routes',
-          description: 'Public transport services currently indexed.',
+          description: 'Services in the timetable.',
           count: this.formatNumber(this.statsByType.services.total, '--'),
           icon: 'route',
           iconClass: 'bg-purple-50 text-purple-600 dark:bg-purple-500/10 dark:text-purple-200',
@@ -306,8 +211,8 @@ export default {
         },
         {
           key: 'realtimejourneys',
-          label: 'Realtime journeys',
-          description: 'Live journeys currently tracked by realtime feeds.',
+          label: 'Live journeys',
+          description: 'Journeys being tracked now.',
           count: this.formatNumber(this.statsByType.realtimejourneys.current, '--'),
           icon: 'rss_feed',
           iconClass: 'bg-brand-blue/10 text-brand-blue dark:bg-brand-blue/100/10 dark:text-brand-blue-light'
@@ -315,7 +220,7 @@ export default {
         {
           key: 'servicealerts',
           label: 'Service alerts',
-          description: 'Current and stored disruption and information alerts.',
+          description: 'Current and previous alerts.',
           count: this.formatNumber(this.statsByType.servicealerts.total, '--'),
           icon: 'warning',
           iconClass: 'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-200'
@@ -324,6 +229,16 @@ export default {
     },
     datasourceItems() {
       return this.normaliseDatasourceResponse(this.datasources)
+    },
+    filteredGroups() {
+      const search = this.query.trim().toLowerCase()
+      if (!search) return this.datasourceRegionGroups
+      return this.datasourceRegionGroups.map(group => ({
+        region: group.region,
+        datasources: group.region.toLowerCase().includes(search)
+          ? group.datasources
+          : group.datasources.filter(item => [item.providerName, item.providerId].some(value => value.toLowerCase().includes(search)))
+      })).filter(group => group.datasources.length)
     },
     datasourceRegionGroups() {
       const regionMap = {}
@@ -334,7 +249,9 @@ export default {
         const providerId = this.datasourceProviderId(datasource)
         const providerName = this.datasourceProviderName(datasource)
         const datasetId = this.datasourceDatasetId(datasource)
-        const datasetName = this.datasourceDatasetName(datasource)
+        const datasetName = Array.isArray(datasource.Datasets)
+          ? `${datasource.Datasets.length} dataset${datasource.Datasets.length === 1 ? '' : 's'}`
+          : this.datasourceDatasetName(datasource)
         const key = `${regionLabel}-${providerId}-${datasetId || datasetName}`
 
         if (regionMap[regionLabel] === undefined) {
@@ -365,29 +282,34 @@ export default {
         this.mergedBreakdown('providers').length
     },
     datasetCount() {
-      return new Set(this.datasourceItems.map(datasource => this.datasourceDatasetId(datasource)).filter(Boolean)).size ||
-        this.allDatasetItems.length
+      // Dataset identifiers are scoped to their provider. Older responses listed one dataset per row.
+      if (!this.datasourceItems.length) return this.mergedBreakdown('datasets').length
+      const flatIds = new Set()
+      let count = 0
+      for (const source of this.datasourceItems) {
+        if (Array.isArray(source.Datasets)) count += source.Datasets.length
+        else {
+          const id = this.datasourceDatasetId(source)
+          if (id) flatIds.add(`${this.datasourceProviderId(source) || this.datasourceProviderName(source)}/${id}`)
+        }
+      }
+      return count + flatIds.size
     },
     regionCount() {
       return new Set(this.datasourceItems.map(datasource => this.datasourceRegion(datasource)).filter(Boolean)).size ||
         this.allCountryItems.length
     },
-    allDatasetItems() {
-      const datasourceDatasetItems = this.datasourceBreakdown(this.datasourceItems, datasource => this.datasourceDatasetId(datasource))
-
-      return datasourceDatasetItems.length > 0 ? datasourceDatasetItems : this.mergedBreakdown('datasets')
-    },
-    datasetItems() {
-      return this.allDatasetItems.slice(0, 12)
+    breakdowns() {
+      return [
+        { title: 'Largest datasets', subtitle: 'Up to 12 datasets by number of indexed records.', icon: 'dataset', items: this.mergedBreakdown('datasets').slice(0, 12) },
+        { title: 'Transport types', subtitle: 'Service and live journey records by mode.', icon: 'commute', items: this.allTransportTypeItems }
+      ]
     },
     allCountryItems() {
       return this.mergedBreakdown('countries')
     },
     allTransportTypeItems() {
       return this.mergedBreakdown('transporttypes')
-    },
-    transportTypeItems() {
-      return this.allTransportTypeItems.slice(0, 12)
     }
   },
   methods: {
@@ -469,27 +391,6 @@ export default {
         datasource.Source ||
         'Dataset details'
     },
-    datasourceBreakdown(items, keyGetter) {
-      const counts = {}
-
-      items.forEach(item => {
-        const key = keyGetter(item)
-
-        if (!key) {
-          return
-        }
-
-        counts[key] = (counts[key] || 0) + 1
-      })
-
-      return Object.entries(counts)
-        .map(([name, count]) => ({
-          name,
-          count,
-          countLabel: this.formatNumber(count, count)
-        }))
-        .sort((first, second) => second.count - first.count)
-    },
     mergedBreakdown(key) {
       const merged = {}
 
@@ -507,33 +408,15 @@ export default {
         }))
         .sort((first, second) => second.count - first.count)
     },
-    getData() {
+    async getData() {
       this.loading = true
-      this.error = ''
-
-      Promise.allSettled([
+      const [stats, providers] = await Promise.allSettled([
         axios.get(`${API.URL}/stats/calculated`, { params: { view: 'web' } }),
         axios.get(`${API.URL}/core/datasources/`, { params: { view: 'web' } })
       ])
-        .then(([statsResult, datasourcesResult]) => {
-          if (statsResult.status === 'fulfilled') {
-            this.stats = statsResult.value.data
-          } else {
-            console.log(statsResult.reason)
-          }
-
-          if (datasourcesResult.status === 'fulfilled') {
-            this.datasources = datasourcesResult.value.data
-          } else {
-            console.log(datasourcesResult.reason)
-          }
-
-          if (statsResult.status === 'rejected' && datasourcesResult.status === 'rejected') {
-            this.error = 'Supported data could not be loaded.'
-          }
-        }).finally(() => {
-          this.loading = false
-        })
+      this.stats = stats.value?.data
+      this.datasources = providers.value?.data
+      this.loading = false
     }
   },
   mounted() {

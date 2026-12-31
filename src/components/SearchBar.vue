@@ -3,7 +3,8 @@
     <label v-if="label" :for="searchInputId" class="sr-only">{{ label }}</label>
     <span
       v-if="showIcons"
-      class="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-xl text-slate-400 sm:left-5 sm:text-4xl"
+      aria-hidden="true"
+      class="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-[22px] text-(--ui-muted) sm:left-5 sm:text-[26px]"
     >
       search
     </span>
@@ -31,14 +32,15 @@
       type="button"
       class="absolute right-2 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 sm:right-5 sm:h-12 sm:w-12"
       aria-label="Open search filters"
-      @click="openFilters"
+      :aria-expanded="filtersOpen"
+      @click="filtersOpen = true"
     >
-      <span class="material-symbols-outlined text-xl sm:text-4xl">tune</span>
+      <span class="material-symbols-outlined text-[22px] sm:text-[26px]" aria-hidden="true">tune</span>
       <span
-        v-if="selectedFilterCount > 0"
-        class="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-pink px-1 text-[10px] font-bold leading-none text-white sm:h-5 sm:min-w-5 sm:text-xs"
+        v-if="transportTypes.length > 0"
+        class="ui-filter-count"
       >
-        {{ selectedFilterCount }}
+        {{ transportTypes.length }}
       </span>
     </button>
 
@@ -71,11 +73,11 @@
       :aria-label="`Clear ${stopName(selectedResult) || 'selected stop'}`"
       @click.stop="clearSelectedResult"
     >
-      <span class="material-symbols-outlined text-[20px]">close</span>
+      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
     </button>
   </div>
-  <ul :id="resultsListId" role="listbox" class="ui-results-reveal relative z-30 mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg shadow-slate-200/70" v-if="searchResults.length > 0">
-    <li v-for="(result, index) in searchResults" v-bind:key="stopIdentifier(result) || index">
+  <ul :id="resultsListId" role="listbox" aria-label="Matching stops" class="ui-results-reveal relative z-30 mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg shadow-slate-200/70" v-if="searchResults.length > 0">
+    <li role="presentation" v-for="(result, index) in searchResults" v-bind:key="stopIdentifier(result) || index">
       <button
         type="button"
         role="option"
@@ -105,7 +107,7 @@
   </ul>
 
   <div v-if="loadingResults" class="mt-2 flex min-h-11 items-center gap-2 rounded-xl bg-brand-blue/10 px-3 text-sm font-bold text-brand-blue dark:bg-brand-blue/100/10 dark:text-brand-blue-light" role="status">
-    <span class="material-symbols-outlined animate-spin text-[19px]">progress_activity</span>
+    <span class="material-symbols-outlined animate-spin text-[19px]" aria-hidden="true">progress_activity</span>
     Searching stops…
   </div>
   <div v-else-if="searchError" class="mt-2 flex min-h-11 items-center justify-between gap-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-100" role="alert">
@@ -113,92 +115,26 @@
     <button type="button" class="shrink-0 rounded-lg bg-amber-100 px-3 py-2 font-bold text-amber-950 dark:bg-amber-400/20 dark:text-amber-100" @click="searchStops()">Retry</button>
   </div>
   <div v-else-if="searchAttempted && searchTerm && searchResults.length === 0 && (selectedResult === undefined || editingSelection)" class="mt-2 rounded-xl bg-slate-50 px-3 py-3 text-sm font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-    No matching stops found. Try a broader name or change the filters.
+    No matching stops. {{ showIcons && showFilters ? 'Try a different name or change the filters.' : 'Try a different name.' }}
   </div>
 
-  <Modal
+  <FilterDialog
     v-if="showIcons && showFilters"
     v-model:open="filtersOpen"
     title="Search filters"
-    subtitle="Refine which stops and stations appear."
-    icon="tune"
-    close-label="Close search filters"
-    body-class="max-h-[calc(88dvh-7rem)] overflow-y-auto overscroll-contain p-4 sm:p-5"
-  >
-    <div class="space-y-5">
-      <section
-        v-for="section in filterSections"
-        v-bind:key="section.id"
-      >
-        <div class="mb-2 flex items-end justify-between gap-3">
-          <div>
-            <h3 class="text-sm font-bold text-slate-950 dark:text-slate-100">{{ section.title }}</h3>
-            <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400" v-if="section.description">{{ section.description }}</p>
-          </div>
-          <span class="shrink-0 text-xs font-bold text-brand-blue dark:text-brand-blue-light" v-if="selectedSectionCount(section.id) > 0">
-            {{ selectedSectionCount(section.id) }} selected
-          </span>
-        </div>
-
-        <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          <button
-            v-for="option in section.options"
-            v-bind:key="option.id"
-            type="button"
-            class="flex min-h-16 items-center gap-3 rounded-xl border px-3 py-3 text-left transition"
-            :class="isFilterSelected(section.id, option.id)
-              ? 'border-brand-blue/40 bg-brand-blue/10 text-brand-blue shadow-sm dark:border-brand-blue/40 dark:bg-brand-blue/100/10 dark:text-brand-blue-light'
-              : 'border-slate-200 bg-white text-slate-700 hover:border-brand-blue/20 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-brand-blue/40 dark:hover:bg-brand-blue/100/10'"
-            :aria-pressed="isFilterSelected(section.id, option.id)"
-            :aria-label="option.label"
-            @click="toggleFilter(section.id, option.id)"
-          >
-            <span
-              class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors duration-(--motion-feedback)"
-              :class="isFilterSelected(section.id, option.id) ? 'bg-brand-blue text-white' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'"
-            >
-              <span class="material-symbols-outlined text-[21px] leading-none">{{ option.icon }}</span>
-            </span>
-            <span class="min-w-0 flex-1">
-              <span class="block text-sm font-bold leading-tight">{{ option.label }}</span>
-            </span>
-            <span
-              class="material-symbols-outlined text-[20px] transition-transform duration-(--motion-reveal) ease-(--motion-ease-out)"
-              :class="isFilterSelected(section.id, option.id) ? 'text-brand-blue dark:text-brand-blue-light' : 'scale-90 text-slate-300 dark:text-slate-600'"
-            >
-              {{ isFilterSelected(section.id, option.id) ? 'check_circle' : 'radio_button_unchecked' }}
-            </span>
-          </button>
-        </div>
-      </section>
-    </div>
-
-    <template #footer>
-      <div class="flex items-center justify-between gap-3">
-        <button
-          type="button"
-          class="min-h-11 rounded-xl px-3 py-2 text-sm font-bold text-slate-500 transition hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-          @click="clearFilters"
-        >
-          Clear all
-        </button>
-        <button
-          type="button"
-          class="min-h-11 rounded-xl bg-brand-blue px-4 py-2 text-sm font-bold text-white shadow-lg shadow-brand-blue/20"
-          @click="applyFilters"
-        >
-          Apply filters
-        </button>
-      </div>
-    </template>
-  </Modal>
+    subtitle="Show stops served by the selected modes."
+    group="Transport type"
+    :options="transportOptions"
+    :selected="transportTypes"
+    @apply="applyFilters"
+  />
 </template>
 
 <script>
 import axios from "axios";
 import API from "@/API";
 import { rankStops, stopCountry } from '@/stopSearch.mjs'
-import Modal from '@/components/Modal.vue'
+import FilterDialog from '@/components/FilterDialog.vue'
 import ServiceIcon from "@/components/ServiceIcon.vue";
 import StopIcon from "@/components/StopIcon.vue";
 
@@ -220,6 +156,7 @@ export default {
       default: ''
     },
     showIcons: {
+      type: Boolean,
       default: false
     },
     showFilters: {
@@ -227,6 +164,7 @@ export default {
       default: true
     },
     flush: {
+      type: Boolean,
       default: false
     },
     mode: {
@@ -234,7 +172,7 @@ export default {
     }
   },
   emits: ['update:modelValue', 'selected-result'],
-  components: {Modal, StopIcon, ServiceIcon},
+  components: { FilterDialog, StopIcon, ServiceIcon },
   computed: {
     wrapperClass() {
       return [
@@ -246,11 +184,11 @@ export default {
       let classes = this.searchClasses + ' shadow-md border rounded-xl focus:ring-brand-blue focus:border-brand-blue block w-full dark:placeholder-gray-400 dark:focus:ring-brand-blue dark:focus:border-brand-blue'
 
       if (this.showIcons) {
-        classes += ' pl-10 sm:pl-20'
+        classes += ' pl-11 sm:pl-16'
       }
 
       if (this.showIcons && this.showFilters) {
-        classes += ' pr-12 sm:pr-20'
+        classes += ' pr-14 sm:pr-20'
       }
 
       return classes
@@ -287,9 +225,6 @@ export default {
         .map(result => this.unwrapStop(result))
         .filter(Boolean)
       return rankStops(stops, this.searchTerm, Intl.DateTimeFormat().resolvedOptions().timeZone)
-    },
-    selectedFilterCount() {
-      return Object.values(this.selectedFilters).reduce((total, selectedOptions) => total + selectedOptions.length, 0)
     }
   },
   data () {
@@ -306,29 +241,18 @@ export default {
       editingSelection: false,
       activeResultIndex: -1,
       filtersOpen: false,
-      draftFilters: {},
-      selectedFilters: {
-        transportType: []
-      },
-      filterSections: [
-        {
-          id: 'transportType',
-          title: 'Transport type',
-          description: 'Show stops served by selected modes.',
-          type: 'multi-select',
-          options: [
-            { id: 'Bus', label: 'Bus', icon: 'directions_bus' },
-            { id: 'Coach', label: 'Coach', icon: 'airport_shuttle' },
-            { id: 'Tram', label: 'Tram', icon: 'tram' },
-            { id: 'Rail', label: 'Train', icon: 'train' },
-            { id: 'Metro', label: 'Metro', icon: 'subway' },
-            { id: 'Ferry', label: 'Ferry', icon: 'directions_boat' },
-            { id: 'CableCar', label: 'Cable car', icon: 'gondola_lift' },
-            { id: 'Funicular', label: 'Funicular', icon: 'funicular' },
-            { id: 'Taxi Bus', label: 'Taxi bus', icon: 'directions_bus' },
-            { id: 'UNKNOWN', label: 'Other', icon: 'pin_drop' },
-          ],
-        }
+      transportTypes: [],
+      transportOptions: [
+        { id: 'Bus', label: 'Bus', icon: 'directions_bus' },
+        { id: 'Coach', label: 'Coach', icon: 'airport_shuttle' },
+        { id: 'Tram', label: 'Tram', icon: 'tram' },
+        { id: 'Rail', label: 'Train', icon: 'train' },
+        { id: 'Metro', label: 'Metro', icon: 'subway' },
+        { id: 'Ferry', label: 'Ferry', icon: 'directions_boat' },
+        { id: 'CableCar', label: 'Cable car', icon: 'gondola_lift' },
+        { id: 'Funicular', label: 'Funicular', icon: 'funicular' },
+        { id: 'Taxi Bus', label: 'Taxi bus', icon: 'directions_bus' },
+        { id: 'UNKNOWN', label: 'Other', icon: 'pin_drop' },
       ],
     }
   },
@@ -401,34 +325,12 @@ export default {
           this.searchError = true
         })
     },
-    openFilters() {
-      this.draftFilters = { ...this.selectedFilters }
-      this.filtersOpen = true
-    },
-    applyFilters() {
-      this.selectedFilters = this.draftFilters
-      this.filtersOpen = false
+    applyFilters(types) {
+      this.transportTypes = types
       this.searchStops()
     },
     focusSearch() {
       this.$refs.searchInput?.focus()
-    },
-    selectedSectionCount(sectionId) {
-      return this.draftFilters[sectionId]?.length || 0
-    },
-    isFilterSelected(sectionId, optionId) {
-      return this.draftFilters[sectionId]?.includes(optionId) || false
-    },
-    toggleFilter(sectionId, optionId) {
-      const selected = this.draftFilters[sectionId] || []
-      this.draftFilters[sectionId] = selected.includes(optionId)
-        ? selected.filter(id => id !== optionId)
-        : [...selected, optionId]
-    },
-    clearFilters() {
-      this.draftFilters = Object.fromEntries(
-        this.filterSections.map(section => [section.id, []])
-      )
     },
     clearSelectedResult() {
       this.resetSearch()
@@ -513,7 +415,8 @@ export default {
         return
       }
 
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && (this.editingSelection || this.searchResults.length || this.loadingResults)) {
+        event.stopPropagation()
         this.cancelSelectionEdit()
       }
     },
@@ -539,7 +442,7 @@ export default {
           signal,
           params: {
             name,
-            transporttype: this.selectedFilters.transportType.join(','),
+            transporttype: this.transportTypes.join(','),
             view: 'web'
           }
         })

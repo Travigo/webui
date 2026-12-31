@@ -1,20 +1,20 @@
 <template>
-  <LoadingState v-if="loading" title="Loading datasource" subtitle="Fetching provider details and datasets." />
+  <LoadingState v-if="loading" title="Loading data source" subtitle="Fetching provider details and datasets." />
 
   <div v-else-if="error || !datasource" class="ui-page ui-page-stack">
     <ErrorState
-      :title="datasourceNotFound ? 'Datasource not found' : 'Datasource unavailable'"
-      :message="datasourceNotFound ? 'This datasource does not exist, or is no longer available.' : error || 'Datasource details could not be loaded.'"
+      :title="datasourceNotFound ? 'Data source not found' : 'Data source unavailable'"
+      :message="datasourceNotFound ? 'This data source is no longer available.' : error || 'Data source details could not be loaded.'"
       retry
       :action-to="{ name: 'datasources/home' }"
-      action-label="Browse datasources"
+      action-label="Browse data sources"
       @retry="getDatasource"
     />
   </div>
 
   <div v-else-if="datasource" class="ui-page ui-page-stack">
     <PageHeader
-      eyebrow="Datasource"
+      eyebrow="Data source"
       :title="providerName"
       :subtitle="`${regionLabel} · ${datasetCount} ${datasetCount === 1 ? 'dataset' : 'datasets'}`"
       icon="database"
@@ -25,16 +25,16 @@
           :href="datasource.Provider.Website"
           target="_blank"
           rel="noreferrer"
-          class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-slate-700 shadow-sm transition hover:bg-brand-blue/10 hover:text-brand-blue dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-brand-blue/100/10 dark:hover:text-brand-blue-light"
+          class="inline-flex size-11 items-center justify-center rounded-xl bg-(--ui-subtle) text-(--ui-accent) transition-colors duration-(--motion-feedback) hover:bg-(--ui-border)"
           aria-label="Open provider website"
         >
-          <span class="material-symbols-outlined text-[22px]">open_in_new</span>
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">open_in_new</span>
         </a>
       </template>
     </PageHeader>
 
-    <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <div class="grid divide-y divide-slate-100 dark:divide-slate-800 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+    <section class="ui-panel overflow-clip">
+      <div class="grid grid-cols-1 divide-y divide-slate-100 dark:divide-slate-800 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
         <div class="px-4 py-3 sm:px-5">
           <p class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Region</p>
           <p class="mt-1 text-sm font-bold text-slate-950 dark:text-slate-100">{{ regionLabel }}</p>
@@ -43,7 +43,7 @@
           <p class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Website</p>
           <a
             v-if="datasource.Provider?.Website"
-            class="mt-1 block truncate text-sm font-bold text-brand-blue transition hover:text-brand-blue dark:text-brand-blue-light dark:hover:text-brand-blue-light"
+            class="mt-1 block wrap-anywhere text-sm font-bold text-brand-blue transition hover:text-brand-blue dark:text-brand-blue-light dark:hover:text-brand-blue-light"
             :href="datasource.Provider.Website"
             target="_blank"
             rel="noreferrer"
@@ -76,9 +76,9 @@
       </div>
     </section>
 
-    <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <section class="ui-panel overflow-clip">
       <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 dark:border-slate-800 sm:px-5">
-        <h2 class="text-sm font-bold text-slate-950 dark:text-slate-100">Datasets</h2>
+        <h2 class="ui-section-title">Datasets</h2>
         <span class="text-xs font-bold text-slate-500 dark:text-slate-400">{{ datasetCount }}</span>
       </div>
 
@@ -365,7 +365,7 @@ export default {
         .catch(error => {
           console.log(error)
           this.datasourceNotFound = error.response?.status === 404
-          this.error = error.response?.data?.error || 'Unable to load this datasource.'
+          this.error = error.response?.data?.error || 'Unable to load this data source.'
         })
         .finally(() => this.loading = false)
     },

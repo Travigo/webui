@@ -1,53 +1,30 @@
 <template>
   <div class="ui-page ui-page-stack">
-    <PageHeader
-      title="Operators"
-      subtitle="Browse public transport operators by mode and region."
-      icon="business"
-      variant="panel"
-    />
+    <PageHeader title="Operators" subtitle="Find services and contact details by operator or region." icon="business" />
 
-    <Panel>
-      <TabBar :tabs="tabs" :model-value="currentTab" @update:model-value="changeTab" />
-    </Panel>
+    <LoadingState v-if="loading" title="Loading operators" compact bare :show-tabs="false" />
 
-    <LoadingState
-      v-if="loading"
-      title="Loading operators"
-      subtitle="Fetching operators and regions."
-      :show-tabs="false"
-    />
+    <Notice v-else-if="error || !operatorRegions" type="error" role="alert">
+      Couldn’t load operators. <button type="button" class="font-bold underline" @click="getOperators">Try again</button>
+    </Notice>
 
-    <ErrorState
-      v-else-if="error || !operatorRegions"
-      title="Operators unavailable"
-      message="Operator details could not be loaded. Please try again."
-      retry
-      @retry="getOperators"
-    />
-
-    <Panel
-      v-else
-      title="Operators by region"
-      subtitle="Select an operator to view services, contact details, and statistics."
-      padded
-    >
-      <Notice v-if="operatorRegionCount === 0" type="neutral" icon="">
+    <Panel v-else padded>
+      <p v-if="!regions.length" class="ui-body py-3 text-center" role="status">
         No operators are available yet.
-      </Notice>
+      </p>
 
       <div v-else class="divide-y divide-slate-100 dark:divide-slate-800">
         <section
-          v-for="(region, id) in operatorRegions"
-          v-bind:key="id"
+          v-for="region in regions"
+          :key="region.Name"
           class="py-4 first:pt-0 last:pb-0"
         >
           <div class="mb-2 flex items-center justify-between gap-3">
-            <h3 class="min-w-0 truncate text-sm font-bold text-slate-950 dark:text-slate-100 sm:text-base">
+            <h2 class="ui-section-title">
               {{ region.Name }}
-            </h3>
+            </h2>
             <span class="shrink-0 text-xs font-bold text-slate-500 dark:text-slate-400">
-              {{ region.Operators?.length || 0 }} operator{{ region.Operators?.length === 1 ? '' : 's' }}
+              {{ region.Operators.length }} operator{{ region.Operators.length === 1 ? '' : 's' }}
             </span>
           </div>
 
@@ -59,12 +36,12 @@
               class="flex min-w-0 items-center gap-3 border-b border-slate-100 bg-white px-3 py-2.5 text-sm transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800/60 md:odd:border-r"
             >
               <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-blue/10 text-brand-blue dark:bg-brand-blue/100/10 dark:text-brand-blue-light">
-                <span class="material-symbols-outlined text-[20px]">business</span>
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">business</span>
               </span>
-              <span class="min-w-0 flex-1 truncate font-bold text-slate-700 dark:text-slate-200">
+              <span class="min-w-0 flex-1 font-semibold text-(--ui-text) wrap-anywhere">
                 {{ operator.PrimaryName }}
               </span>
-              <span class="material-symbols-outlined shrink-0 text-[19px] text-slate-400">chevron_right</span>
+              <span class="material-symbols-outlined shrink-0 text-[19px] text-(--ui-muted)" aria-hidden="true">chevron_right</span>
             </router-link>
           </div>
         </section>
@@ -74,12 +51,10 @@
 </template>
 
 <script>
-import ErrorState from '@/components/ErrorState.vue'
 import LoadingState from '@/components/LoadingState.vue'
 import Notice from '@/components/Notice.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import Panel from '@/components/Panel.vue'
-import TabBar from "@/components/TabBar.vue"
 import axios from 'axios'
 import API from '@/API'
 
@@ -89,44 +64,16 @@ export default {
     return {
       operatorRegions: null,
       loading: true,
-      error: null,
-
-      currentTab: "bus",
-      tabs: [
-        {
-          id: "bus",
-          name: "Bus",
-          icon: 'directions_bus'
-        },
-        {
-          id: "rail",
-          name: "Rail",
-          icon: 'train'
-        },
-      ]
+      error: null
     }
   },
-  components: {
-    ErrorState,
-    LoadingState,
-    Notice,
-    PageHeader,
-    Panel,
-    TabBar
-  },
+  components: { LoadingState, Notice, PageHeader, Panel },
   computed: {
-    operatorRegionCount() {
-      if (Array.isArray(this.operatorRegions)) {
-        return this.operatorRegions.length
-      }
-
-      return Object.keys(this.operatorRegions || {}).length
+    regions() {
+      return Object.values(this.operatorRegions || {}).filter(region => region.Operators?.length)
     }
   },
   methods: {
-    changeTab(newTab) {
-      this.currentTab = newTab
-    },
     getOperators() {
       this.loading = true
       this.error = null

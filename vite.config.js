@@ -44,7 +44,7 @@ export default defineConfig(({ command }) => {
           name: 'Travigo',
           short_name: 'Travigo',
           description: 'Provides realtime and scheduled information on public transport',
-          theme_color: '#f8fafc',
+          theme_color: '#f7f7fc',
           icons: [
             {
               src: 'pwa-192x192.png',

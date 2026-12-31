@@ -1,4 +1,5 @@
 <script>
+import { computed } from 'vue'
 import TripMonitor from '@/components/TripMonitor.vue'
 import UserOrLogin from '@/components/UserOrLogin.vue'
 import ThemeMenu from '@/components/ThemeMenu.vue'
@@ -19,8 +20,17 @@ export default {
     },
     isDev() { return process.env.NODE_ENV === 'development' },
     isFullscreen() { return this.$route.meta.fullscreen === true },
-    isDataImporter() { return this.$route.name === 'admin/importer' },
+    pageWidth() {
+      return [
+        'mx-auto max-w-5xl px-4 sm:px-8 lg:px-10',
+        this.$route.name === 'admin/importer' ? 'lg:max-w-[100rem]' : 'lg:max-w-6xl',
+        { 'xl:pl-36': !this.isFullscreen }
+      ]
+    },
     showChrome() { return this.$route.meta.hideChrome !== true },
+  },
+  provide() {
+    return { darkMode: computed(() => this.darkMode) }
   },
   data () {
     return {
@@ -29,44 +39,18 @@ export default {
       syncingUser: null,
       notificationTimer: null,
       notificationRetry: null,
-      darkMode: false,
       offline: !isConnected(),
       unsubscribeConnectivity: undefined,
       themePreference: 'system',
+      darkMode: false,
       systemThemeQuery: undefined,
       toastId: 0,
       toasts: [],
-      bottomNavItems: [
-        {
-          name: 'Home',
-          icon: 'home',
-          route: { name: 'home' }
-        },
-        // {
-        //   name: 'Explore',
-        //   icon: 'explore',
-        //   route: { name: 'operators/home' }
-        // },
-        {
-          name: 'Map',
-          icon: 'map',
-          route: { name: 'map' }
-        },
-        {
-          name: 'Planner',
-          icon: 'route',
-          route: { name: 'journeyplanner/home' }
-        },
-        // {
-        //   name: 'Trips',
-        //   icon: 'directions_bus',
-        //   route: { name: 'timetables/home' }
-        // },
-        {
-          name: 'Saved',
-          icon: 'bookmark',
-          route: { name: 'saved/home' }
-        }
+      primaryItems: [
+        { name: 'Home', icon: 'home', route: { name: 'home' } },
+        { name: 'Map', icon: 'map', route: { name: 'map' } },
+        { name: 'Planner', icon: 'route', route: { name: 'journeyplanner/home' } },
+        { name: 'Saved', icon: 'bookmark', route: { name: 'saved/home' } }
       ]
     }
   },
@@ -102,7 +86,7 @@ export default {
       this.darkMode = shouldUseDark
       document.documentElement.classList.toggle('dark', shouldUseDark)
       document.documentElement.style.colorScheme = shouldUseDark ? 'dark' : 'light'
-      document.getElementById('theme-color')?.setAttribute('content', shouldUseDark ? '#020617' : '#f8fafc')
+      document.getElementById('theme-color')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--ui-page').trim())
     },
     setThemePreference(preference) {
       this.themePreference = preference
@@ -218,146 +202,82 @@ export default {
 <template>
   <div class="min-h-screen bg-[var(--ui-page)] text-slate-950 dark:text-slate-100">
     <nav
-      v-if="this.showChrome"
-      class="relative z-50 mx-auto max-w-5xl px-4 pt-3 sm:px-8 sm:pt-8 lg:max-w-6xl lg:px-10"
+      v-if="showChrome"
+      aria-label="Travigo"
+      class="relative z-50 pt-3 sm:pt-8"
+      :class="pageWidth"
     >
-      <div class="flex items-start justify-between gap-3 sm:gap-4" :class="{ 'map-header-chrome': $route.name === 'map' }">
-        <div>
-          <router-link :to="{ path: '/' }" class="inline-flex items-center gap-1.5 sm:gap-2.5">
-            <img src="/travigo-logo.svg" class="size-9 shrink-0 sm:size-11" alt="" />
-            <span class="inline-flex items-baseline gap-1.5 sm:gap-2">
-              <span class="text-[clamp(1.5rem,3vw,3rem)] font-bold leading-[1.15] tracking-tight text-(--ui-text)">
-                Travi<span class="text-(--brand-blue)">go</span>
-              </span>
-              <span
-                v-if="this.isDev"
-                class="shrink-0 text-[9px] font-bold uppercase leading-none tracking-[0.12em] text-red-500/80 dark:text-red-300/80 sm:text-[10px]"
-              >
-                Dev
-              </span>
-              <span
-                v-else
-                class="shrink-0 text-[9px] font-bold uppercase leading-none tracking-[0.12em] text-brand-blue/70 dark:text-brand-blue-light/80 sm:text-[10px]"
-              >
-                Beta
-              </span>
+      <div class="flex items-center justify-between gap-3 sm:gap-4" :class="{ 'map-header-chrome': $route.name === 'map' }">
+        <router-link :to="{ name: 'home' }" class="inline-flex items-center gap-1.5 sm:gap-2.5" aria-label="Travigo home">
+          <img src="/travigo-logo.svg" class="size-9 shrink-0 sm:size-11" alt="" />
+          <span class="inline-flex items-baseline gap-1.5 sm:gap-2">
+            <span class="text-[clamp(1.5rem,3vw,3rem)] font-bold leading-[1.15] tracking-tight text-(--ui-text)">
+              Travi<span class="text-(--brand-blue)">go</span>
             </span>
-          </router-link>
+            <span class="text-[10px] font-bold uppercase leading-none tracking-widest" :class="isDev ? 'ui-time-cancelled' : 'text-(--ui-accent)'">
+              {{ isDev ? 'Dev' : 'Beta' }}
+            </span>
+          </span>
+        </router-link>
 
-        </div>
-
-        <div class="flex items-center gap-2 sm:hidden">
-          <ThemeMenu :preference="themePreference" :dark-mode="darkMode" @select="setThemePreference" />
-
-          <UserOrLogin />
-        </div>
-
-        <div class="hidden sm:flex sm:items-center sm:gap-2">
-          <ThemeMenu :preference="themePreference" :dark-mode="darkMode" @select="setThemePreference" />
-
+        <div class="flex items-center gap-1 sm:gap-2">
+          <ThemeMenu :preference="themePreference" @select="setThemePreference" />
           <UserOrLogin />
         </div>
       </div>
     </nav>
     <div
       v-if="offline"
-      class="mx-auto mt-4 flex max-w-5xl items-center gap-2 px-4 text-sm font-bold text-amber-800 sm:px-8 lg:max-w-6xl lg:px-10 dark:text-amber-200"
+      class="mt-4 flex items-center gap-2 text-sm font-bold text-amber-800 dark:text-amber-200"
+      :class="pageWidth"
       role="status"
       aria-live="polite"
     >
-      <span class="material-symbols-outlined text-[19px]">cloud_off</span>
+      <span class="material-symbols-outlined text-[19px]" aria-hidden="true">cloud_off</span>
       Offline — showing saved data where available
     </div>
-    <div v-if="notificationFailures >= 2" role="alert"
-      class="mx-auto mt-4 max-w-5xl px-4 text-sm font-bold text-amber-800 sm:px-8 lg:max-w-6xl lg:px-10 dark:text-amber-200">
+    <div v-if="notificationFailures >= 2" role="alert" :class="pageWidth"
+      class="mt-4 text-sm font-bold text-amber-800 dark:text-amber-200">
       Travigo couldn’t check push notifications on this device. You may miss alerts.
       <button type="button" class="underline" :disabled="!!syncingUser" @click="syncNotifications">Retry</button>
     </div>
-    <main class="h-full">
-      <div 
-        class="h-full"
-        v-bind:class="{
-          'mx-auto px-4 sm:px-8 lg:px-10 xl:pl-36': !this.isFullscreen,
-          'max-w-5xl lg:max-w-6xl': !this.isFullscreen && !this.isDataImporter,
-          'max-w-5xl lg:max-w-[100rem]': !this.isFullscreen && this.isDataImporter
-        }"
-      >
-        <TripMonitor v-show="showChrome && !isFullscreen" />
-        <router-view v-slot="{ Component, route }">
-          <Transition name="ui-fade" @leave="(_, remove) => remove()">
-            <div v-if="Component" :key="route.name" class="h-full">
-              <component :is="Component" />
-            </div>
-          </Transition>
-        </router-view>
-      </div>
-    </main>
+    <div class="h-full" :class="!isFullscreen && pageWidth">
+      <TripMonitor v-show="showChrome && !isFullscreen" />
+      <router-view v-slot="{ Component, route }">
+        <Transition name="ui-fade" @leave="(_, remove) => remove()">
+          <component v-if="Component" :is="route.meta.providesMain ? 'div' : 'main'" :key="route.name" class="h-full">
+            <component :is="Component" />
+          </component>
+        </Transition>
+      </router-view>
+    </div>
 
-    <footer class="mx-2 my-4" v-if="!this.isFullscreen" v-bind:class="{ 'pb-20 sm:pb-28 xl:pb-10': this.showChrome && !this.isFullscreen }">
-      <div class="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 text-center text-xs text-gray-500">
-        &copy; Aaron Claydon {{ new Date().getFullYear() }} &bull; 
-        <router-link :to="{ name: 'about' }">About</router-link> &bull; 
-        <!-- <router-link :to="{ name: 'faq' }">FAQ</router-link> &bull;  -->
-        <router-link :to="{ name: 'contact' }">Contact</router-link>
-      </div>
+    <footer v-if="!isFullscreen" :class="pageWidth" class="flex flex-wrap items-center justify-center gap-x-3 pb-[calc(5rem+env(safe-area-inset-bottom))] text-xs text-(--ui-muted) sm:pb-32 xl:pb-10">
+      <span>&copy; Aaron Claydon {{ new Date().getFullYear() }}</span>
+      <router-link :to="{ name: 'about' }" class="inline-flex min-h-11 items-center font-semibold hover:underline">About</router-link>
+      <router-link :to="{ name: 'faq' }" class="inline-flex min-h-11 items-center font-semibold hover:underline">FAQ</router-link>
+      <router-link :to="{ name: 'contact' }" class="inline-flex min-h-11 items-center font-semibold hover:underline">Contact</router-link>
     </footer>
 
     <nav
-      v-if="this.showChrome"
-      class="fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 mx-auto w-[calc(100%-2rem)] max-w-5xl rounded-2xl border border-slate-200 bg-white/95 px-3 py-1 shadow-lg shadow-slate-300/40 backdrop-blur sm:bottom-5 sm:w-[calc(100%-2.5rem)] sm:px-4 sm:py-3 xl:hidden dark:border-slate-700 dark:bg-slate-900/95 dark:shadow-black/30"
-      aria-label="Primary"
-    >
-      <div
-        id="bottom-nav-extra"
-        class="mb-2 border-b border-slate-100 pb-2 empty:mb-0 empty:hidden empty:border-0 empty:pb-0 dark:border-slate-800"
-      ></div>
-
-      <div class="flex justify-center gap-1">
-        <router-link
-          v-for="item in bottomNavItems"
-          v-bind:key="item.name"
-          v-show="!item.requiresLogin || (item.requiresLogin && this.auth0.isAuthenticated)"
-          :to="item.route"
-          :aria-current="primaryItemCurrent(item)"
-          class="group flex min-h-11 min-w-0 max-w-20 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-xs font-medium text-slate-600 transition-colors duration-(--motion-feedback) hover:text-brand-blue sm:gap-1 sm:py-1 dark:text-slate-300 dark:hover:text-brand-blue-light"
-          :class="{ 'bottom-nav-active': primaryItemCurrent(item) }"
-        >
-          <span class="flex h-6 w-7 items-center justify-center rounded-lg transition-colors duration-(--motion-feedback) group-hover:bg-brand-blue/10 sm:h-10 sm:w-10 dark:group-hover:bg-brand-blue/20">
-            <span
-              class="material-symbols-outlined [--bottom-nav-icon-size:20px] sm:[--bottom-nav-icon-size:26px]"
-              style="font-size: var(--bottom-nav-icon-size); line-height: 1"
-              aria-hidden="true"
-            >
-              {{ item.icon }}
-            </span>
-          </span>
-          <span class="truncate">{{ item.name }}</span>
-        </router-link>
-      </div>
-    </nav>
-
-    <nav
-      v-if="this.showChrome"
-      class="fixed left-6 top-1/2 z-50 hidden w-20 -translate-y-1/2 rounded-2xl border border-slate-200 bg-white/95 p-2 shadow-lg shadow-slate-300/40 backdrop-blur xl:flex xl:flex-col xl:gap-1 dark:border-slate-700 dark:bg-slate-900/95 dark:shadow-black/30"
+      v-if="showChrome"
+      class="fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 mx-auto flex w-[calc(100%-2rem)] max-w-md justify-center gap-1 rounded-2xl border border-(--ui-border) bg-(--ui-panel) px-2 py-1 shadow-lg shadow-slate-300/40 sm:bottom-5 sm:p-2 xl:inset-x-auto xl:top-1/2 xl:bottom-auto xl:left-6 xl:w-20 xl:-translate-y-1/2 xl:flex-col dark:shadow-black/30"
       aria-label="Primary"
     >
       <router-link
-        v-for="item in bottomNavItems"
-        v-bind:key="item.name"
-        v-show="!item.requiresLogin || (item.requiresLogin && this.auth0.isAuthenticated)"
+        v-for="item in primaryItems"
+        :key="item.name"
         :to="item.route"
         :aria-current="primaryItemCurrent(item)"
-        class="group flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-xs font-semibold text-slate-600 transition-colors duration-(--motion-feedback) hover:bg-brand-blue/10 hover:text-brand-blue dark:text-slate-300 dark:hover:bg-brand-blue/20 dark:hover:text-brand-blue-light"
-        :class="{ 'desktop-nav-active': primaryItemCurrent(item) }"
+        class="flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-xs font-semibold text-(--ui-muted) transition-colors duration-(--motion-feedback) hover:bg-(--ui-subtle) hover:text-(--ui-accent) sm:gap-1 sm:py-2"
+        :class="{ 'primary-active': primaryItemCurrent(item) }"
       >
-        <span class="flex h-9 w-9 items-center justify-center rounded-lg transition">
-          <span class="material-symbols-outlined text-[24px]" aria-hidden="true">{{ item.icon }}</span>
-        </span>
-        <span class="truncate">{{ item.name }}</span>
+        <span class="material-symbols-outlined text-[21px] sm:text-2xl" aria-hidden="true">{{ item.icon }}</span>
+        <span>{{ item.name }}</span>
       </router-link>
     </nav>
 
-    <div class="pointer-events-none fixed inset-x-0 top-4 z-[1100] mx-auto flex w-full max-w-sm flex-col gap-2 px-4 sm:left-auto sm:right-4 sm:mx-0 sm:w-96 sm:max-w-none sm:px-0">
+    <div aria-live="polite" class="pointer-events-none fixed inset-x-0 top-4 z-[1100] mx-auto flex w-full max-w-sm flex-col gap-2 px-4 sm:left-auto sm:right-4 sm:mx-0 sm:w-96 sm:max-w-none sm:px-0">
       <TransitionGroup name="toast">
         <div
           v-for="toast in toasts"
@@ -365,7 +285,7 @@ export default {
           class="pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 text-sm font-bold shadow-xl backdrop-blur"
           :class="toastClasses(toast.type)"
         >
-          <span class="material-symbols-outlined mt-0.5 text-[21px]">{{ toastIcon(toast.type) }}</span>
+          <span class="material-symbols-outlined mt-0.5 text-[21px]" aria-hidden="true">{{ toastIcon(toast.type) }}</span>
           <p class="min-w-0 flex-1 leading-snug">{{ toast.message }}</p>
           <button
             type="button"
@@ -373,7 +293,7 @@ export default {
             @click="dismissToast(toast.id)"
             aria-label="Dismiss notification"
           >
-            <span class="material-symbols-outlined text-[18px]">close</span>
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
           </button>
         </div>
       </TransitionGroup>
@@ -382,18 +302,6 @@ export default {
 </template>
 
 <style scoped lang="scss">
-.active-nav-tab {
-  background: white;
-  color: #2563eb;
-  box-shadow: 0 8px 24px rgba(148, 163, 184, 0.18);
-}
-
-:global(.dark) .active-nav-tab {
-  background: #1e293b;
-  color: #93c5fd;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
-}
-
 .map-header-chrome {
   margin: -0.5rem -0.5rem 0;
   border: 1px solid var(--ui-border);
@@ -403,45 +311,23 @@ export default {
   box-shadow: var(--ui-shadow);
 }
 
+.primary-active {
+  background: var(--ui-subtle);
+  color: var(--ui-accent);
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  nav[aria-label="Primary"] a .material-symbols-outlined {
+  nav[aria-label="Primary"] .material-symbols-outlined {
     transition: transform var(--motion-reveal) var(--motion-ease-out);
   }
 
-  .bottom-nav-active .material-symbols-outlined,
-  .desktop-nav-active .material-symbols-outlined {
+  .primary-active .material-symbols-outlined {
     transform: translateY(-1px) scale(1.06);
   }
 
   nav[aria-label="Primary"] a:active .material-symbols-outlined {
     transform: scale(0.92);
   }
-}
-
-.bottom-nav-active {
-  color: #696aad;
-}
-
-:global(.dark) .bottom-nav-active {
-  color: #c4c5e4;
-}
-
-.bottom-nav-active > span:first-child {
-  background: rgba(105, 106, 173, 0.14);
-}
-
-.desktop-nav-active {
-  background: rgba(105, 106, 173, 0.12);
-  color: #696aad;
-}
-
-:global(.dark) .desktop-nav-active {
-  background: rgba(105, 106, 173, 0.2);
-  color: #c4c5e4;
-}
-
-:global(.dark) .bottom-nav-active > span:first-child {
-  background: rgba(105, 106, 173, 0.22);
 }
 
 .toast-enter-active,

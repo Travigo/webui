@@ -1,29 +1,24 @@
 <template>
-  <div class="ui-page ui-page-stack mx-auto w-full max-w-4xl">
-    <header class="overview relative isolate overflow-hidden rounded-2xl p-4 text-white sm:p-6">
-      <svg aria-hidden="true" class="absolute top-0 right-0 -z-10 w-2/5 max-w-72 opacity-40" viewBox="0 0 288 120" fill="none" stroke-width="5">
-        <path stroke="#96e6cf" d="M300 81H196Q186 81 178 73L96 -9"/>
-        <path stroke="#ffa1c9" d="M301 25H228Q218 25 210 33L170 73Q162 81 152 81H98Q88 81 80 89L42 127"/>
-        <g stroke="white" fill="#55568f">
-          <circle cx="138" cy="33" r="7"/><circle cx="180" cy="63" r="10"/>
-          <circle cx="246" cy="81" r="7"/><circle cx="113" cy="81" r="7"/><circle cx="263" cy="25" r="7"/>
-        </g>
-      </svg>
-      <h1 class="text-2xl font-extrabold tracking-tight sm:text-3xl">Journey history</h1>
-      <p class="mt-1 max-w-3/4 text-sm text-indigo-50">Trips saved with <span class="whitespace-nowrap">“I’m on it”</span></p>
+  <div class="ui-page ui-page-stack">
+    <PageHeader eyebrow="Account" title="Journey history" subtitle="Trips saved with “I’m on it”." icon="history">
       <template v-if="entries.length">
-        <dl class="mt-5 grid grid-cols-3 gap-1 rounded-xl bg-slate-950/25 p-3 tabular-nums sm:p-4">
-          <div v-for="stat in stats" :key="stat.label">
-            <dt class="flex items-center gap-2 text-xs font-medium text-indigo-50 sm:text-sm">
-              <span aria-hidden="true" class="material-symbols-outlined max-sm:hidden! text-[19px]!">{{ stat.icon }}</span>
+        <dl class="ui-subtle grid grid-cols-3 divide-x divide-(--ui-border) py-3 text-center tabular-nums sm:py-4">
+          <div v-for="stat in stats" :key="stat.label" class="min-w-0 px-1">
+            <dt class="flex items-center justify-center gap-1.5 text-xs font-semibold text-(--ui-muted) sm:text-sm">
+              <span aria-hidden="true" class="material-symbols-outlined hidden text-[18px] text-(--ui-accent) sm:inline-block">{{ stat.icon }}</span>
               {{ stat.label }}
             </dt>
-            <dd class="mt-1 text-lg font-bold tracking-tight sm:text-3xl">{{ stat.value }} <span class="text-xs font-medium sm:text-base">{{ stat.unit }}</span></dd>
+            <dd class="mt-1 text-lg font-bold tracking-tight wrap-anywhere sm:text-2xl">
+              {{ stat.value }} <span v-if="stat.value !== '—'" class="text-xs font-medium tracking-normal text-(--ui-muted) sm:text-sm">{{ stat.unit }}</span>
+            </dd>
           </div>
         </dl>
-        <details class="mt-3 text-sm text-indigo-50">
-          <summary class="cursor-pointer font-semibold">{{ totals.trips ? 'Travel breakdown' : 'How to count your trips' }}</summary>
-          <div class="mt-2 space-y-1 wrap-anywhere">
+        <details class="ui-disclosure group text-sm text-(--ui-muted)">
+          <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-semibold text-(--ui-accent)">
+            {{ totals.trips ? 'Travel breakdown' : 'How to count your trips' }}
+            <span aria-hidden="true" class="material-symbols-outlined text-xl transition-transform duration-(--motion-sheet) group-open:rotate-180">expand_more</span>
+          </summary>
+          <div class="space-y-2 wrap-anywhere">
             <p>After a trip ends, select “Mark as travelled” to include it in your totals. Filters don’t change these totals.</p>
             <p>Distance uses published lengths or straight-line estimates where available. Delay adds up late minutes across {{ totals.samples }} confirmed or observed {{ totals.samples === 1 ? "arrival" : "arrivals" }}.</p>
             <p v-if="totals.modes"><b>Transport</b> · {{ totals.modes }}</p>
@@ -32,27 +27,21 @@
           </div>
         </details>
       </template>
-    </header>
+    </PageHeader>
 
-    <section v-if="!entries.length" class="ui-panel p-8 text-center">
-      <p v-if="auth.isLoading.value || loading" role="status">Loading journey history…</p>
-      <button v-else-if="!user" class="ui-button-secondary" @click="auth.loginWithRedirect({ appState: { target: '/account/history' } })">Log in to view your journeys</button>
-      <p v-else-if="failed" role="alert">Couldn’t load journey history. <button class="font-bold underline" @click="load()">Try again</button></p>
-      <template v-else>
-        <span class="ui-icon material-symbols-outlined" aria-hidden="true">route</span>
-        <h2 class="mt-3 text-lg font-bold">Your first trip starts here</h2>
-        <p class="ui-body mt-1 mb-4">Select “I’m on it” on a journey to save it here and get travel alerts.</p>
-        <router-link class="ui-button-secondary" :to="{ name: 'journeyplanner/home' }">Plan a journey</router-link>
-      </template>
-    </section>
+    <p v-if="auth.isLoading.value || (loading && !entries.length)" class="ui-panel ui-body p-5 text-center" role="status">Loading journey history…</p>
+    <SignInPrompt v-else-if="!user" title="Sign in to view your trips" message="See your saved journeys, distance travelled and delays." />
+    <Notice v-else-if="failed && !entries.length" type="error" role="alert">
+      Couldn’t load journey history. <button class="font-bold underline" @click="load()">Try again</button>
+    </Notice>
+    <EmptyState v-else-if="!entries.length" class="ui-panel" icon="route" title="Your first trip starts here"
+      message="Select “I’m on it” on a journey to save it here and get travel alerts.">
+      <router-link class="ui-button-primary" :to="{ name: 'journeyplanner/home' }">Plan a journey</router-link>
+    </EmptyState>
 
     <template v-else>
       <div class="grid items-center gap-2 sm:grid-cols-2">
-        <label class="ui-panel flex items-center gap-2 px-3 text-(--ui-muted)">
-          <span class="material-symbols-outlined" aria-hidden="true">search</span>
-          <input v-model="query" type="search" aria-label="Search journey history" placeholder="Search your trips"
-            class="h-12 min-w-0 flex-1 border-0 bg-transparent px-0 text-base text-(--ui-text) sm:text-sm" />
-        </label>
+        <ListFilter v-model="query" label="Search journey history" placeholder="Search your trips" />
         <TabBar v-model="filter" :tabs="tabs" :persist="false" />
       </div>
       <p class="px-1 text-xs text-(--ui-muted)" role="status">
@@ -60,10 +49,9 @@
         <span v-if="more">· Search and totals cover loaded trips only</span>
       </p>
       <p v-if="failed" role="alert" class="ui-time-cancelled">Couldn’t update history. Please try again.</p>
-      <section v-if="!count" class="ui-panel p-6 text-center">
-        <h2 class="mb-3 font-bold">No matching trips</h2>
+      <EmptyState v-if="!count" class="ui-panel" icon="search_off" title="No matching trips">
         <button class="ui-button-secondary" @click="query = ''; filter = 'all'">Show all trips</button>
-      </section>
+      </EmptyState>
       <section v-for="[day, trips] in groups" :key="day" class="min-w-0 space-y-2">
         <h2 class="flex items-center gap-3 px-1 text-sm font-bold">
           {{ dateLabel.format(new Date(day + 'T12:00:00')) }}
@@ -74,8 +62,11 @@
           @complete="complete(entry)" @remove="remove(entry.id)" />
       </section>
       <button v-if="more" class="ui-button-secondary" :disabled="loading" @click="load(true)">Load older trips</button>
-      <details class="px-1 text-sm text-(--ui-muted)">
-        <summary class="cursor-pointer py-3 font-semibold">Manage history</summary>
+      <details class="ui-disclosure group px-1 text-sm text-(--ui-muted)">
+        <summary class="flex min-h-11 cursor-pointer list-none items-center gap-2 font-semibold">
+          Manage history
+          <span aria-hidden="true" class="material-symbols-outlined text-xl transition-transform duration-(--motion-sheet) group-open:rotate-180">expand_more</span>
+        </summary>
         <div class="flex flex-wrap gap-x-5 text-(--ui-time-cancelled)">
           <button class="min-h-11 hover:underline" :disabled="loading" @click="remove('all', true)">Remove trips saved over 90 days ago</button>
           <button class="min-h-11 hover:underline" :disabled="loading" @click="remove('all')">Clear history</button>
@@ -91,6 +82,11 @@ import { useAuth0 } from '@auth0/auth0-vue'
 import axios from 'axios'
 import API from '@/API'
 import { getApiAccessToken } from '@/auth'
+import EmptyState from '@/components/EmptyState.vue'
+import Notice from '@/components/Notice.vue'
+import ListFilter from '@/components/ListFilter.vue'
+import PageHeader from '@/components/PageHeader.vue'
+import SignInPrompt from '@/components/SignInPrompt.vue'
 import TabBar from '@/components/TabBar.vue'
 import HistoryTrip from './HistoryTrip.vue'
 import { trip } from '@/activeTrip'
@@ -177,9 +173,3 @@ function remove(id, older = false) {
 }
 watch([user, () => trip.active?.historyId], () => load(), { immediate: true })
 </script>
-
-<style scoped>
-.overview {
-  background: linear-gradient(115deg, #37385f, #595b9b 65%, #696aad);
-}
-</style>

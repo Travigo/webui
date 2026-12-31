@@ -4,10 +4,10 @@
       <div v-for="(leg, index) in entry.legs" :key="index" class="py-4">
         <div class="mb-3 flex flex-wrap items-center gap-2">
           <span class="flex min-w-0 items-center gap-1.5 rounded-lg bg-(--ui-subtle) px-2 py-1 font-bold">
-            <span class="material-symbols-outlined brand-blue text-lg!" aria-hidden="true">{{ icons[leg.transportType] || 'route' }}</span>
+            <span class="material-symbols-outlined brand-blue text-lg" aria-hidden="true">{{ icons[leg.transportType] || 'route' }}</span>
             {{ leg.serviceName || leg.transportType || 'Service' }}
           </span>
-          <span class="text-(--ui-muted)">{{ leg.operatorName || leg.operatorRef }}</span>
+          <span v-if="(leg.operatorName || leg.operatorRef) !== leg.serviceName" class="text-(--ui-muted)">{{ leg.operatorName || leg.operatorRef }}</span>
           <span v-if="leg.cancelled" class="ui-time-cancelled ml-auto font-semibold">Cancellation reported</span>
           <span v-else-if="leg.arrival" class="ml-auto text-xs font-semibold" :class="arrivalClass(leg)">
             {{ evidence(leg.arrival.evidence) }} · {{ difference(leg, 'arrival') }}
@@ -26,14 +26,15 @@
               <span :class="{ 'group-hover:underline': leg.scheduleFingerprint }">{{ stop }}</span>
             </div>
           </div>
-          <span v-if="leg.scheduleFingerprint" aria-hidden="true" class="material-symbols-outlined brand-blue text-xl!">chevron_right</span>
+          <span v-if="leg.scheduleFingerprint" aria-hidden="true" class="material-symbols-outlined brand-blue text-xl">chevron_right</span>
         </component>
       </div>
     </div>
 
     <footer class="flex flex-wrap items-center justify-between gap-x-2 border-t border-(--ui-divider) px-3 py-1 sm:px-5">
-      <button class="flex min-h-11 items-center gap-1 font-semibold hover:underline" :aria-expanded="expanded" @click="expanded = !expanded">
-        Details <span class="material-symbols-outlined transition-transform" :class="{ 'rotate-180': expanded }" aria-hidden="true">expand_more</span>
+      <button class="group flex min-h-11 items-center gap-1 font-semibold" :aria-expanded="expanded" @click="expanded = !expanded">
+        <span class="group-hover:underline">Details</span>
+        <span class="material-symbols-outlined text-lg transition-transform duration-(--motion-sheet)" :class="{ 'rotate-180': expanded }" aria-hidden="true">expand_more</span>
       </button>
       <span v-if="entry.completed" class="ui-time-live flex items-center gap-1 font-bold">
         <span class="material-symbols-outlined" aria-hidden="true">check_circle</span> Travelled
@@ -42,24 +43,28 @@
       <span v-else class="brand-blue font-bold">Saved</span>
     </footer>
 
-    <div v-if="expanded" class="space-y-3 rounded-b-2xl bg-(--ui-subtle) p-4 sm:px-5">
-      <p class="text-xs text-(--ui-muted)">Saved {{ new Date(entry.savedAt).toLocaleDateString('en-GB', { dateStyle: 'medium' }) }} · All times in your time zone</p>
-      <div v-for="(leg, index) in entry.legs" :key="index" class="space-y-1">
-        <h3 class="font-bold">{{ [leg.transportType, leg.serviceName, leg.serviceDate].filter(Boolean).join(' · ') }}</h3>
-        <p>Scheduled {{ clock(leg.scheduledDeparture) }} → {{ clock(leg.scheduledArrival) }}<template v-if="leg.distanceMetres"> · ~{{ (leg.distanceMetres / 1000).toFixed(1) }} km</template></p>
-        <template v-for="key in ['departure', 'arrival']" :key="key">
-          <p v-if="leg[key]">{{ key === 'arrival' ? 'Arrival' : 'Departure' }} {{ clock(leg[key].at) }} · {{ evidence(leg[key].evidence) }} · {{ difference(leg, key) }}</p>
-        </template>
-        <p v-if="leg.vehicleRef">Vehicle {{ leg.vehicleRef }}</p>
-        <p v-for="(train, i) in leg.trains" :key="i">
-          {{ [train.class && 'Class ' + train.class, train.unit && 'Unit ' + train.unit].filter(Boolean).join(' · ') }}
-        </p>
+    <Transition name="ui-expand">
+      <div v-if="expanded">
+        <div class="space-y-3 rounded-b-(--ui-panel-radius) bg-(--ui-subtle) p-4 sm:px-5">
+          <p class="text-xs text-(--ui-muted)">Saved {{ new Date(entry.savedAt).toLocaleDateString('en-GB', { dateStyle: 'medium' }) }} · All times in your time zone</p>
+          <div v-for="(leg, index) in entry.legs" :key="index" class="space-y-1">
+            <h3 class="font-bold">{{ [leg.transportType, leg.serviceName, leg.serviceDate].filter(Boolean).join(' · ') }}</h3>
+            <p>Scheduled {{ clock(leg.scheduledDeparture) }} → {{ clock(leg.scheduledArrival) }}<template v-if="leg.distanceMetres"> · ~{{ (leg.distanceMetres / 1000).toFixed(1) }} km</template></p>
+            <template v-for="key in ['departure', 'arrival']" :key="key">
+              <p v-if="leg[key]">{{ key === 'arrival' ? 'Arrival' : 'Departure' }} {{ clock(leg[key].at) }} · {{ evidence(leg[key].evidence) }} · {{ difference(leg, key) }}</p>
+            </template>
+            <p v-if="leg.vehicleRef">Vehicle {{ leg.vehicleRef }}</p>
+            <p v-for="(train, i) in leg.trains" :key="i">
+              {{ [train.class && 'Class ' + train.class, train.unit && 'Unit ' + train.unit].filter(Boolean).join(' · ') }}
+            </p>
+          </div>
+          <div class="flex flex-wrap justify-between gap-x-4">
+            <button v-if="entry.completed && finished" class="min-h-11 font-semibold hover:underline" :disabled="loading" @click="$emit('complete')">Mark as saved</button>
+            <button class="ui-time-cancelled min-h-11 hover:underline" :disabled="loading" @click="$emit('remove')">Remove trip</button>
+          </div>
+        </div>
       </div>
-      <div class="flex flex-wrap justify-between gap-x-4">
-        <button v-if="entry.completed && finished" class="min-h-11 font-semibold hover:underline" :disabled="loading" @click="$emit('complete')">Mark as saved</button>
-        <button class="ui-time-cancelled min-h-11 hover:underline" :disabled="loading" @click="$emit('remove')">Remove trip</button>
-      </div>
-    </div>
+    </Transition>
   </article>
 </template>
 

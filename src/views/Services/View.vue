@@ -19,15 +19,15 @@
   </div>
 
   <div v-else-if="service" class="ui-page ui-page-stack">
-    <header class="ui-panel flex flex-wrap items-center gap-3 p-4 sm:gap-5 sm:p-6">
+    <header class="ui-panel flex flex-wrap items-center gap-3 p-3 sm:gap-4 sm:p-5">
       <ServiceIcon
         v-if="service.BrandIcon || service.ServiceName"
         :key="serviceId"
         :service="service"
         :short="service.BrandDisplayMode === 'short' && !!service.BrandIcon"
-        class="grid! min-h-14 max-w-full items-center rounded-xl px-3 py-2 text-xl font-bold shadow-sm [overflow-wrap:anywhere]"
+        class="grid! min-h-14 max-w-[calc(100%-7rem)] items-center rounded-xl px-3 py-2 text-xl font-bold wrap-anywhere shadow-sm min-[390px]:max-w-1/3"
       />
-      <div class="min-w-0 flex-[1_1_10rem] [overflow-wrap:anywhere]">
+      <div class="min-w-0 flex-1 wrap-anywhere max-[390px]:order-last max-[390px]:basis-full">
         <p class="ui-eyebrow flex items-center gap-1.5">
           <span class="material-symbols-outlined text-[18px]" aria-hidden="true">{{ transportIcon }}</span>
           {{ serviceKindLabel }}
@@ -39,7 +39,7 @@
         </router-link>
         <p v-else class="ui-body">{{ operatorName }}</p>
       </div>
-      <EntityActionButtons entity-type="Service" :entity-name="service.PrimaryName || serviceTitle" :entity-identifier="serviceId" shape="square" />
+      <EntityActionButtons class="ml-auto" entity-type="Service" :entity-name="service.PrimaryName || serviceTitle" :entity-identifier="serviceId" shape="square" />
     </header>
 
     <section class="ui-panel">

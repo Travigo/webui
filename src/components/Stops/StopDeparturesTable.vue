@@ -1,7 +1,5 @@
 <template>
-  <section
-    class="overflow-clip rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900"
-  >
+  <section class="ui-panel overflow-clip">
     <div class="sticky top-0 z-10 flow-root bg-(--ui-panel)">
       <TabBar
         v-if="showTabs"
