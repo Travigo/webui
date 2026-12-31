@@ -1,7 +1,8 @@
 <template>
   <div class="relative flex shrink-0 items-center gap-2" @click.stop @focusout="closeOnFocusOut">
     <IconButton
-      :icon="rules.length ? 'notifications_active' : 'notifications'"
+      v-if="entityType !== 'Journey'"
+      :icon="notificationIcon"
       :class="{ 'text-brand-blue! dark:text-brand-blue-light!': rules.length }"
       :label="rules.length ? 'Manage notifications' : 'Notify me'"
       :title="rules.length ? 'Manage notifications' : 'Notify me'"
@@ -56,6 +57,17 @@
             {{ saveLabel }}
           </button>
 
+          <button
+            v-if="entityType === 'Journey'"
+            type="button"
+            class="ui-menu-item disabled:cursor-not-allowed disabled:opacity-60"
+            :class="{ 'text-(--ui-accent)': rules.length }"
+            :disabled="auth.isLoading.value || !entityIdentifier"
+            @click="showNotifications"
+          >
+            <span aria-hidden="true" class="material-symbols-outlined">{{ notificationIcon }}</span>
+            Notification settings
+          </button>
         </div>
       </div>
     </Transition>
@@ -91,6 +103,7 @@ const menuOpen = ref(false)
 const moreButton = ref(null)
 const modal = ref(null)
 const rules = ref([])
+const notificationIcon = computed(() => rules.value.length ? 'notifications_active' : 'notifications')
 const loading = ref(false)
 const failed = ref(false)
 const saved = ref('')
@@ -143,9 +156,8 @@ onBeforeUnmount(() => {
 async function share() {
   closeMenu()
   const url = window.location.href
-  const title = props.entityName + ' on Travigo'
   try {
-    if (navigator.share) return await navigator.share({ title, text: title, url })
+    if (navigator.share) return await navigator.share({ url })
     await navigator.clipboard.writeText(url)
     toast('Link copied to clipboard.')
   } catch (error) {
@@ -175,6 +187,7 @@ async function loadRules() {
 }
 
 function showNotifications() {
+  if (menuOpen.value) moreButton.value?.$el.focus()
   closeMenu()
   if (!scope.value) return signIn()
   modal.value.show()

@@ -39,7 +39,6 @@
         />
 
         <EntityActionButtons
-          class="max-[360px]:gap-1"
           entity-type="Journey"
           :entity-name="journeyHeaderTitle"
           :entity-identifier="$route.params.id"
@@ -48,26 +47,12 @@
           shape="square"
         />
       </div>
-      <div class="flex items-center justify-between gap-2 text-xs font-medium text-(--ui-muted)">
-        <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <span class="inline-flex items-center gap-1 rounded-full px-2 py-1 font-bold" :class="journeyStatus.classes">
-            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">{{ journeyStatus.icon }}</span>
-            {{ journeyStatus.label }}
-          </span>
-          <time v-if="journeyServiceDateLabel" :datetime="journeyServiceDate">{{ journeyServiceDateLabel }}</time>
-        </div>
-        <button
-          v-if="headerJourneyDetailsItem"
-          type="button"
-          class="inline-flex min-h-11 max-w-1/2 shrink-0 items-center gap-1 rounded-lg font-bold text-(--ui-accent) hover:underline"
-          :title="currentTab === 'details' ? 'View timeline' : headerJourneyDetailsItem.action"
-          @click="changeTab(currentTab === 'details' ? 'timeline' : 'details')"
-        >
-          <span class="material-symbols-outlined text-[17px] max-[360px]:sr-only" aria-hidden="true">{{ headerJourneyDetailsItem.icon }}</span>
-          <span class="wrap-anywhere">{{ headerJourneyDetailsItem.label }}</span>
-          <span class="sr-only">{{ currentTab === 'details' ? 'View timeline' : headerJourneyDetailsItem.action }}</span>
-          <span class="material-symbols-outlined text-[17px]" aria-hidden="true">chevron_right</span>
-        </button>
+      <div class="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-(--ui-muted)">
+        <span class="inline-flex items-center gap-1 rounded-full px-2 py-1 font-bold" :class="journeyStatus.classes">
+          <span class="material-symbols-outlined text-[15px]" aria-hidden="true">{{ journeyStatus.icon }}</span>
+          {{ journeyStatus.label }}
+        </span>
+        <time v-if="journeyServiceDateLabel" :datetime="journeyServiceDate">{{ journeyServiceDateLabel }}</time>
       </div>
 
       <p v-if="monitorLeg && monitorLeg.alight < journeyPoints.length - 1 && monitorLeg.destinationName !== journeyTitle"
@@ -108,33 +93,9 @@
       </p>
       <p v-if="!monitorLeg && ($route.query.schedule || $route.query.board != null)" role="status" class="text-sm text-(--ui-muted)">
         The selected stops no longer match this timetable. Showing the full route.
-        <router-link class="underline" :to="{ path: $route.path, query: { date: $route.query.date } }">Choose new stops</router-link>
+        <router-link class="underline" :to="{ path: $route.path, query: { date: $route.query.date } }">Use full route</router-link>
       </p>
-      <div v-if="monitorLeg">
-        <TripActions :legs="[monitorLeg]" single>
-          <button
-            type="button"
-            :aria-expanded="editingStops"
-            aria-controls="journey-stop-selectors"
-            @click="editingStops = !editingStops"
-          >
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">{{ editingStops ? 'check' : 'edit_location_alt' }}</span>
-            {{ editingStops ? 'Done' : 'Edit stops' }}
-          </button>
-        </TripActions>
-        <div v-show="editingStops" id="journey-stop-selectors" class="mt-3 grid gap-2 text-sm text-(--ui-muted) sm:grid-cols-2">
-          <label class="min-w-0">From
-            <select :value="monitorLeg.board" @change="setJourneyStops(Number($event.target.value), monitorLeg.alight)" class="mt-1 block min-h-11 w-full truncate rounded-lg border border-(--ui-border) bg-(--ui-panel) pl-2 pr-8 text-(--ui-text)">
-              <option v-for="(point, i) in journeyPoints.slice(0, monitorLeg.alight)" :key="i" :value="i" :disabled="!allowsCall(point, 'Pickup')">{{ point.stop.PrimaryName }}</option>
-            </select>
-          </label>
-          <label class="min-w-0">To
-            <select :value="monitorLeg.alight" @change="setJourneyStops(monitorLeg.board, Number($event.target.value))" class="mt-1 block min-h-11 w-full truncate rounded-lg border border-(--ui-border) bg-(--ui-panel) pl-2 pr-8 text-(--ui-text)">
-              <option v-for="(point, i) in journeyPoints" :key="i" :value="i" :disabled="i <= monitorLeg.board || !allowsCall(point, 'Setdown')">{{ point.stop.PrimaryName }}</option>
-            </select>
-          </label>
-        </div>
-      </div>
+      <TripActions v-if="monitorLeg" :legs="[monitorLeg]" single />
     </header>
 
     <ServiceAlertList
@@ -553,7 +514,7 @@
 
 <script>
 import TripActions from '@/components/TripActions.vue'
-import { liveInfo, selectedStops, allowsCall } from '@/trip.mjs'
+import { liveInfo, selectedStops } from '@/trip.mjs'
 import { journeyTab, journeyTabQuery } from '@/detailTabs.mjs'
 import { linkedJourneys } from './linkedJourneys.mjs'
 import { liveProgress } from './liveProgress.mjs'
@@ -587,7 +548,6 @@ export default {
       utils: Utils,
       journey: null,
       journeyPoints: [],
-      editingStops: false,
 
       serviceAlerts: [],
 
@@ -819,11 +779,6 @@ export default {
     detailedRailPassengerCarriages() {
       return this.detailedRailCarriages.filter(carriage => !this.isPowerCarriage(carriage))
     },
-    detailedRailPassengerCarriageCount() {
-      return this.detailedRailTrains.reduce((total, train) => {
-        return total + this.trainPassengerCarriageCount(train)
-      }, 0)
-    },
     hasDetailedRailFacilityPills() {
       const trainFacilityKeys = [
         'AirConditioning',
@@ -890,49 +845,6 @@ export default {
     hasTrainFormation() {
       return this.detailedRailTrains.length > 0 || this.detailedRailCarriages.length > 0
     },
-    railOverviewItems() {
-      const items = []
-      const facilityKeys = [
-        'AirConditioning',
-        'WiFi',
-        'PowerPlugs',
-        'USBPlugs',
-        'BicycleSpaces',
-        'DisabledAccess',
-        'Toilets'
-      ]
-      const facilityCount = facilityKeys.filter(key => this.detailedRailTrains.some(train => Boolean(train[key]))).length +
-        (this.detailedRailInfo.CateringAvailable ? 1 : 0)
-
-      if (this.detailedRailInfo.ReplacementBus) {
-        items.push({ icon: 'directions_bus', label: 'Rail replacement bus' })
-      }
-
-      const changeCount = Object.keys(this.formationChanges).length
-      if (changeCount) {
-        items.push({ icon: 'train', label: `${changeCount} formation change${changeCount === 1 ? '' : 's'}` })
-      } else if (this.detailedRailPassengerCarriageCount > 0) {
-        items.push({
-          icon: 'train',
-          label: this.detailedRailAllocationGroups.length > 1
-            ? 'Timed train allocations'
-            : this.formatCoachCount(this.detailedRailPassengerCarriageCount)
-        })
-      }
-
-      if (facilityCount > 0) {
-        items.push({ icon: 'verified', label: `${facilityCount} onboard amenit${facilityCount === 1 ? 'y' : 'ies'}` })
-      }
-
-      if (this.detailedRailInfo.ReservationRequired || this.detailedRailInfo.ReservationRecommended) {
-        items.push({
-          icon: 'event_seat',
-          label: this.detailedRailInfo.ReservationRequired ? 'Seat reservation required' : 'Seat reservation recommended'
-        })
-      }
-
-      return items.slice(0, 3)
-    },
     vehicleDetailItems() {
       const realtime = this.journey?.RealtimeJourney
       const details = realtime?.DetailedMotorvehicleInformation
@@ -948,15 +860,6 @@ export default {
       }
       const reference = realtime?.VehicleRef?.trim()
       return reference ? [{ label: 'Vehicle reference', value: reference }] : []
-    },
-    headerJourneyDetailsItem() {
-      const railItem = this.railOverviewItems.find(item => item.icon === 'train') || this.railOverviewItems[0]
-      if (railItem) {
-        return { ...railItem, action: 'Onboard details' }
-      }
-
-      const [vehicleItem] = this.vehicleDetailItems
-      return vehicleItem ? { icon: this.transportIcon(this.journey?.Service?.TransportType), label: vehicleItem.value, action: 'Vehicle details' } : null
     },
     progress() {
       return liveProgress(this.journeyPoints, this.journey?.RealtimeJourney, this.realtimeStale)
@@ -999,14 +902,10 @@ export default {
     }
   },
   watch: {
-    currentTab() {
-      this.editingStops = false
-    },
     journeyResourceKey() {
       if (this.$route.name !== 'journeys/view') return
       this.journey = null
       this.journeyPoints = []
-      this.editingStops = false
       this.serviceAlerts = []
       this.stopServiceAlerts = {}
       this.doorSideByStop = {}
@@ -1017,13 +916,6 @@ export default {
     }
   },
   methods: {
-    allowsCall,
-    setJourneyStops(board, alight) {
-      // Use the same stop references and call indexes as links from the planner.
-      const from = this.journeyPoints[board].stopRef
-      const to = this.journeyPoints[alight].stopRef
-      this.$router.replace({ query: { ...this.$route.query, from, to, board, alight }, hash: this.$route.hash })
-    },
     cacheAgeLabel,
     transportIcon(type) {
       return {
