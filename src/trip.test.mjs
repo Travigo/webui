@@ -33,6 +33,16 @@ test('paging uses the outside edge regardless of result ordering and preserves f
   assert.deepEqual(adjacentSearch(query, plans, false), { ...query, timeMode: 'depart', datetime: '2026-01-01T12:00:01.000Z' })
 })
 
+test('monitoring keeps amended call indices with the original journey ID', () => {
+  const item = { Journey: { PrimaryIdentifier: 'train' }, JourneyOriginStopIndex: 1, JourneyDestinationStopIndex: 3 }
+  const [amended, regular] = monitorLegs([{ ...item, AmendedPath: true }, item])
+  assert.equal(amended.journeyRef, 'train')
+  assert.equal(amended.amendedPath, true)
+  assert.equal(amended.board, 1)
+  assert.equal(amended.alight, 3)
+  assert.equal(regular.amendedPath, false)
+})
+
 test('onward alternatives allow for the walk and preserve the final destination', () => {
   const item = { Journey: { PrimaryIdentifier: 'bus' }, JourneyOriginStopIndex: 0, JourneyDestinationStopIndex: 3, ArrivalTime: '2099-01-01T10:00:00Z', OriginStopRef: 'a', DestinationStopRef: 'b' }
   const legs = monitorLegs([item, { TotalDurationSeconds: 180 }, { ...item, Journey: { PrimaryIdentifier: 'rail' }, OriginStopRef: 'c' }, { ...item, DestinationStopRef: 'd', ChangeSeconds: 120 }])

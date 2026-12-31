@@ -32,6 +32,7 @@ export function monitorLegs(items) {
       originName: item.OriginStop?.PrimaryName, destinationName: item.DestinationStop?.PrimaryName,
       scheduledDeparture: item.ScheduledStartTime, arrival: item.ArrivalTime,
       board: item.JourneyOriginStopIndex, alight: item.JourneyDestinationStopIndex,
+      amendedPath: !!item.AmendedPath,
       changeSeconds: legs.length ? walk || item.ChangeSeconds || 0 : 0
     })
     walk = 0
