@@ -1,6 +1,6 @@
 <template>
   <section
-    v-if="rows.length || facts.length || pathwaySummaries.length || platformSummaries.length || profile?.Note || profile?.InformationURL"
+    v-if="rows.length || facts.length || pathwaySummaries.length || platformSummaries.length || profile?.Note || informationURL"
     class="rounded-xl border border-[var(--ui-border)] bg-[var(--ui-panel)]"
     :class="compact ? 'p-3 sm:p-4' : 'p-4 sm:p-5'"
     aria-labelledby="accessibility-heading"
@@ -35,7 +35,7 @@
       <dl v-if="facts.length" class="mt-2 grid gap-2 sm:grid-cols-2">
         <div v-for="fact in facts" :key="fact.label" class="rounded-lg bg-[var(--ui-subtle)] px-3 py-2 text-sm">
           <dt class="font-semibold text-[var(--ui-muted)]">{{ fact.label }}</dt>
-          <dd class="mt-1 font-bold text-[var(--ui-text)]">{{ fact.value }}</dd>
+          <dd class="mt-1 whitespace-pre-line font-bold text-[var(--ui-text)]">{{ fact.value }}</dd>
         </div>
       </dl>
     </details>
@@ -60,7 +60,7 @@
         class="rounded-xl bg-[var(--ui-subtle)] px-3 py-2.5 text-sm"
       >
         <dt class="font-semibold text-[var(--ui-muted)]">{{ fact.label }}</dt>
-        <dd class="mt-1 font-bold text-[var(--ui-text)]">{{ fact.value }}</dd>
+        <dd class="mt-1 whitespace-pre-line font-bold text-[var(--ui-text)]">{{ fact.value }}</dd>
       </div>
     </dl>
 
@@ -115,8 +115,8 @@
       {{ profile.Note }}
     </p>
     <a
-      v-if="profile?.InformationURL"
-      :href="profile.InformationURL"
+      v-if="informationURL"
+      :href="informationURL"
       target="_blank"
       rel="noopener noreferrer"
       class="mt-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-brand-blue underline dark:text-brand-blue-light"
@@ -128,6 +128,14 @@
 </template>
 
 <script>
+import { assistanceHours } from './assistanceTimes.mjs'
+
+// NaPTAN and TransXChange supply decimal lengths in metres and weights
+// in kilograms. Preserve precision and leave already labelled values alone.
+function measurement(value, unit) {
+  return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value) ? `${value} ${unit}` : value
+}
+
 const STATUS_FIELDS = [
   ['MobilityImpairedAccess', 'Overall mobility access'],
   ['WheelchairAccess', 'Wheelchair access'],
@@ -136,6 +144,7 @@ const STATUS_FIELDS = [
   ['EscalatorFreeAccess', 'Access without an escalator'],
   ['ServicesUsuallyAccessible', 'Most services accessible'],
   ['LowFloor', 'Low-floor vehicle'],
+  ['HighFloor', 'High-floor vehicle'],
   ['Ramp', 'Boarding ramp'],
   ['Hoist', 'Wheelchair hoist'],
   ['AssistanceAvailable', 'Assistance available'],
@@ -148,6 +157,29 @@ const STATUS_FIELDS = [
   ['GuideDogsAllowed', 'Guide dogs allowed'],
   ['AutomaticDoors', 'Automatic doors']
 ]
+
+const BOARDING_LABELS = {
+  levelAccess: 'Level access',
+  stepNegotiation: 'Assistance with steps',
+  rampRequired: 'Ramp required',
+  hoistRequired: 'Hoist required',
+  boardAtAnyDoor: 'Any door',
+  boardOnlyAtSpecifiedPositions: 'Specified positions only',
+  unknown: 'Unknown'
+}
+
+const MOBILITY_LABELS = {
+  wheelchair: 'Wheelchair',
+  assistedWheelchair: 'Assisted wheelchair',
+  motorizedWheelchair: 'Powered wheelchair',
+  mobilityScooter: 'Mobility scooter',
+  roadMobilityScooter: 'Road mobility scooter',
+  walkingFrame: 'Walking frame',
+  restrictedMobility: 'Restricted mobility',
+  otherMobilityNeed: 'Other mobility need',
+  guideDog: 'Guide dog',
+  normal: 'Standard access'
+}
 
 const PATHWAY_LABELS = {
   walkway: 'Walkways',
@@ -209,6 +241,15 @@ export default {
     detailCount() {
       return this.detailRows.length + this.facts.length
     },
+    informationURL() {
+      if (!this.profile?.InformationURL) return ''
+      try {
+        const url = new URL(this.profile.InformationURL)
+        return ['https:', 'http:'].includes(url.protocol) ? url.href : ''
+      } catch {
+        return ''
+      }
+    },
     facts() {
       const profile = this.profile || {}
       const facts = []
@@ -225,14 +266,22 @@ export default {
       if (profile.NumberOfSteps !== null && profile.NumberOfSteps !== undefined) {
         add('Steps to board', String(profile.NumberOfSteps))
       }
-      add('Boarding height', profile.BoardingHeight)
-      add('Platform gap', profile.PlatformGap)
-      add('Access width', profile.AccessAreaWidth)
-      add('Access height', profile.AccessAreaHeight)
-      add('Wheelchair turning space', profile.WheelchairTurningCircle)
-      add('Assistance availability', profile.AssistanceAvailabilityCondition)
-      add('Assistance needed', profile.AssistanceRequired)
-      add('Boarding location', profile.AssistedBoardingLocation)
+      add('Boarding height', measurement(profile.BoardingHeight, 'm'))
+      add('Platform gap', measurement(profile.PlatformGap, 'm'))
+      add('Access width', measurement(profile.AccessAreaWidth, 'm'))
+      add('Access height', measurement(profile.AccessAreaHeight, 'm'))
+      add('Wheelchair turning space', measurement(profile.WheelchairTurningCircle, 'm'))
+      add('Hoist operating radius', measurement(profile.HoistOperatingRadius, 'm'))
+      add('Ramp capacity', measurement(profile.RampBearingCapacity, 'kg'))
+      add('Suitable for', profile.SuitableFor?.map(item => MOBILITY_LABELS[item] || item).join(', '))
+      if (profile.AssistanceAvailable !== 'no') {
+        add('Assistance availability', profile.AssistanceAvailabilityCondition)
+        add('Assistance hours', assistanceHours(profile.AssistanceTimes).join('\n'))
+        add('Assistance booking phone', profile.AssistanceBookingPhoneNumber)
+        add('Assistance operator code', profile.AssistanceOperatorRef)
+      }
+      add('Assistance needed', BOARDING_LABELS[profile.AssistanceRequired] || profile.AssistanceRequired)
+      add('Boarding location', BOARDING_LABELS[profile.AssistedBoardingLocation] || profile.AssistedBoardingLocation)
 
       return facts
     },
