@@ -78,6 +78,7 @@
 </template>
 
 <script setup>
+import { sharePage } from '@/share.mjs'
 import { computed, ref, watch, onBeforeUnmount, onMounted } from 'vue'
 import { useAuth0 } from '@auth0/auth0-vue'
 import { useRoute } from 'vue-router'
@@ -153,16 +154,9 @@ onBeforeUnmount(() => {
   document.removeEventListener('keydown', escape)
 })
 
-async function share() {
+function share() {
   closeMenu()
-  const url = window.location.href
-  try {
-    if (navigator.share) return await navigator.share({ url })
-    await navigator.clipboard.writeText(url)
-    toast('Link copied to clipboard.')
-  } catch (error) {
-    if (error.name !== 'AbortError') toast('Could not share this link.', 'warning')
-  }
+  return sharePage({ date: props.serviceDate })
 }
 
 function signIn() {

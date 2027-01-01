@@ -12,6 +12,7 @@
           {{ card.title }}
         </h2>
         <span class="shrink-0 text-xs font-medium text-slate-500 sm:text-sm">{{ card.meta }}</span>
+        <ShareButton v-if="card.shareId" :alert="card.shareId" :date="card.serviceDate" />
         <button
           v-if="collapsible"
           type="button"
@@ -35,7 +36,10 @@
 </template>
 
 <script>
+import ShareButton from '@/components/ShareButton.vue'
+
 export default {
+  components: { ShareButton },
   name: 'ServiceAlertCard',
   props: {
     card: {

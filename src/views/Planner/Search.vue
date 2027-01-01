@@ -13,6 +13,7 @@
             <span class="block text-base font-bold leading-6 sm:text-lg"><span class="sr-only">To </span>{{ destinationName }}</span>
           </h1>
           <div class="flex shrink-0 items-center">
+            <ShareButton v-if="canShareSearch" />
             <router-link
               :to="editRoute"
               class="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-bold text-brand-blue hover:bg-brand-blue/10 dark:text-brand-blue-light sm:px-3"
@@ -282,6 +283,7 @@
 </template>
 
 <script>
+import ShareButton from '@/components/ShareButton.vue'
 import TripActions from '@/components/TripActions.vue'
 import { monitorLegs, adjacentSearch, adjacentReturn, visibleJourneys, returnDeparture, liveInfo, accessSummary } from '@/trip.mjs'
 import { isPartialFare, fareTotal, roundTripSaving, ticketOptions, ticketCoverage, ticketKey } from '@/plannerFare.mjs'
@@ -300,7 +302,7 @@ const PLANNER_REQUEST_TIMEOUT_MS = 28000
 
 export default {
   name: 'JourneyPlannerSearch',
-  components: { TripActions, LoadingState, Modal, ServiceIcon },
+  components: { ShareButton, TripActions, LoadingState, Modal, ServiceIcon },
   data () {
     return {
       auth0: useAuth0(),
@@ -331,6 +333,11 @@ export default {
     }
   },
   computed: {
+    canShareSearch() {
+      const { origin, destination, originType, destinationType } = this.$route.query
+      return originType !== 'location' && destinationType !== 'location' &&
+        [origin, destination].every(id => typeof id === 'string' && id && !id.includes(','))
+    },
     fareProfileAccount() {
       if (this.auth0.isLoading) return null
       return this.auth0.isAuthenticated ? this.auth0.user?.sub || 'authenticated' : false

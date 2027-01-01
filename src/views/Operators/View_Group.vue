@@ -12,8 +12,9 @@
       :title="group.Name"
       :subtitle="`${group.Operators?.length || 0} operator${group.Operators?.length === 1 ? '' : 's'}`"
       icon="groups"
-      variant="panel"
-    />
+      variant="panel">
+      <template #actions><ShareButton /></template>
+    </PageHeader>
 
     <Panel title="Operators" padded>
       <Notice v-if="!group.Operators || group.Operators.length === 0" type="neutral" icon="">
@@ -52,6 +53,7 @@
 </template>
 
 <script>
+import ShareButton from '@/components/ShareButton.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import LoadingState from '@/components/LoadingState.vue'
 import Notice from '@/components/Notice.vue'
@@ -70,6 +72,7 @@ export default {
     }
   },
   components: {
+    ShareButton,
     ErrorState,
     LoadingState,
     Notice,

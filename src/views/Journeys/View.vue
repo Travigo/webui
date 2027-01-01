@@ -102,6 +102,7 @@
       :alerts="serviceAlerts"
       :max-visible="1"
       :context-name="journeyTitle"
+      :service-date="journeyServiceDate"
       compact
     />
 

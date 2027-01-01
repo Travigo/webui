@@ -18,7 +18,9 @@
   </div>
 
   <div v-else class="ui-page ui-page-stack">
-    <PageHeader eyebrow="Operator" :title="operator.PrimaryName" :subtitle="operatorSubtitle" icon="business" />
+    <PageHeader eyebrow="Operator" :title="operator.PrimaryName" :subtitle="operatorSubtitle" icon="business">
+      <template #actions><ShareButton /></template>
+    </PageHeader>
 
     <section class="ui-panel overflow-clip">
       <TabBar :tabs="tabs" :model-value="currentTab" :persist="false" @update:model-value="changeTab" />
@@ -35,6 +37,7 @@
 </template>
 
 <script>
+import ShareButton from '@/components/ShareButton.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import OperatorOverview from '@/components/Operators/Overview.vue'
 import OperatorServices from '@/components/Operators/Services.vue'
@@ -77,6 +80,7 @@ export default {
     }
   },
   components: {
+    ShareButton,
     OperatorOverview,
     OperatorServices,
     OperatorStats,

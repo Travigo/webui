@@ -26,4 +26,6 @@ RUN chown -R nginx:nginx /var/www/html
 
 EXPOSE 80
 
-CMD ["nginx", "-g", "daemon off;"]
+CMD resolver=$(awk '/^nameserver / {print $2; exit}' /etc/resolv.conf) && \
+    echo "resolver $resolver valid=60s ipv6=off;" > /etc/nginx/conf.d/resolver.conf && \
+    exec nginx -g 'daemon off;'

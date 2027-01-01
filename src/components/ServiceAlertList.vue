@@ -123,6 +123,7 @@ export default {
     ServiceAlertCard
   },
   props: {
+    serviceDate: String,
     alerts: {
       type: Array,
       default: () => []
@@ -152,12 +153,17 @@ export default {
     }
   },
   computed: {
+    linkedAlert() {
+      return this.compact && this.alerts?.find(alert => alert.PrimaryIdentifier && alert.PrimaryIdentifier === this.$route.query.alert)
+    },
     sortedAlerts() {
       if (this.alerts === null || this.alerts.length === 0) {
         return []
       }
 
       return [...this.alerts].sort((first, second) => {
+        if (first === this.linkedAlert) return -1
+        if (second === this.linkedAlert) return 1
         const severityDiff = this.alertSeverity(second) - this.alertSeverity(first)
 
         if (severityDiff !== 0) {
@@ -198,12 +204,20 @@ export default {
       return 'Additional service alerts.'
     }
   },
+  watch: {
+    'linkedAlert.PrimaryIdentifier': {
+      immediate: true,
+      handler(id) { if (id) this.alertsModalOpen = true }
+    }
+  },
   methods: {
     alertToCard(alert, index) {
       const fallback = ALERT_FALLBACKS[alert.AlertType] || ALERT_FALLBACKS.Information
       const tone = fallback.tone
 
       return {
+        shareId: this.compact && /^\/(journeys|stops)\//.test(this.$route.path) ? alert.PrimaryIdentifier : undefined,
+        serviceDate: this.serviceDate,
         key: alert.PrimaryIdentifier || alert.ID || `alert-${index}`,
         title: alert.Title || fallback.title,
         meta: alert.CreationDateTime ? `${this.pretty.date(alert.CreationDateTime)}` : 'Live',
